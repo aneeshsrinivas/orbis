@@ -30,6 +30,13 @@ import {
 
 type BoardWorkspace = WorkspaceCardData & { position: number };
 
+const emptyColumnMessages: Record<WorkspaceStatus, string> = {
+  PLANNING: "New workspaces start here.",
+  IN_PROGRESS: "Move a workspace here when work starts.",
+  IN_REVIEW: "Move a workspace here when it’s ready for feedback.",
+  DONE: "Move completed workspaces here.",
+};
+
 function columnItems(workspaces: BoardWorkspace[], status: WorkspaceStatus) {
   return workspaces.filter((w) => w.status === status).sort((a, b) => a.position - b.position);
 }
@@ -91,24 +98,29 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
 
   return (
     <DragDropContext onDragEnd={handleDragEnd}>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch">
         {WORKSPACE_STATUSES.map((column) => {
           const columnWorkspaces = columnItems(items, column.status);
           return (
-            <div key={column.status} className="flex flex-col rounded-lg bg-white/3">
-              <div className="flex items-center gap-2 px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <div key={column.status} className="flex min-w-0 flex-col rounded-lg bg-white/3">
+              <h2 className="flex items-center gap-2 px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 {column.title}
-                <span className="font-normal">{columnWorkspaces.length}</span>
-              </div>
+                <span className="font-normal tabular-nums">{columnWorkspaces.length}</span>
+              </h2>
               <Droppable droppableId={column.status}>
                 {(provided, snapshot) => (
                   <div
                     ref={provided.innerRef}
                     {...provided.droppableProps}
-                    className={`flex min-h-40 flex-1 flex-col gap-1.5 rounded-b-lg p-2 transition-colors ${
+                    className={`flex min-h-20 flex-1 flex-col gap-1.5 rounded-b-lg p-2 transition-colors ${
                       snapshot.isDraggingOver ? "bg-primary/5" : ""
                     }`}
                   >
+                    {columnWorkspaces.length === 0 && (
+                      <p className="pointer-events-none rounded-md border border-dashed border-white/12 px-3 py-4 text-sm leading-relaxed text-muted-foreground">
+                        {snapshot.isDraggingOver ? "Drop workspace here" : emptyColumnMessages[column.status]}
+                      </p>
+                    )}
                     {columnWorkspaces.map((workspace, index) => (
                       <Draggable key={workspace.id} draggableId={workspace.id} index={index}>
                         {(provided, snapshot) => (

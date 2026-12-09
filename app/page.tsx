@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { HeroCta } from "./_components/HeroCta";
 import { StorefrontExample } from "./_components/SurfaceVisuals";
 import { STEPS, SURFACES } from "./_data/landing";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
   return (

@@ -13,11 +13,14 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { isLoaded, isSignedIn } = useAuth();
   const isLandingPage = pathname === "/";
+  const isAuthPage = ["/sign-in", "/sign-up"].some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
 
   return (
     <header className="fixed inset-x-0 top-0 z-20 flex h-18 items-center justify-between border-b border-white/6 bg-background/70 px-4 backdrop-blur-md sm:px-6 md:px-10">
       <div className="flex items-center gap-2 sm:gap-6">
-        <Link href={isSignedIn && !isLandingPage ? "/dashboard" : "/"} className="flex items-center gap-2 shrink-0">
+        <Link href={isSignedIn && !isLandingPage && !isAuthPage ? "/dashboard" : "/"} className="flex items-center gap-2 shrink-0">
           <Image src="/brand/orbis-mark.png" alt="" width={32} height={32} priority />
           <span className="text-xl font-semibold tracking-tight">Orbis</span>
         </Link>
@@ -30,7 +33,7 @@ export function SiteHeader() {
           </nav>
         )}
 
-        {isLoaded && isSignedIn && !isLandingPage && (
+        {isLoaded && isSignedIn && !isLandingPage && !isAuthPage && (
           <nav aria-label="App navigation" className="flex items-center gap-1 sm:gap-2">
             <Link
               href="/dashboard"
@@ -57,7 +60,7 @@ export function SiteHeader() {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
-        {!isLoaded ? (
+        {isAuthPage ? null : !isLoaded ? (
           <div className="h-8 w-20 animate-pulse rounded-md bg-white/5" aria-hidden="true" />
         ) : isSignedIn ? (
           <>

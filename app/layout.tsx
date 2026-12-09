@@ -26,6 +26,7 @@ const bricolage = Bricolage_Grotesque({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://orbis-ruddy.vercel.app"),
   title: "Orbis — Collaborative Canvas and Docs",
   description:
     "Sketch diagrams and draft specs with your team in one workspace.",
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
     apple: "/orbis-apple-icon.png",
   },
   manifest: "/manifest.json",
-  // Link previews (Slack, X, iMessage...). On Vercel, Next fills in the site URL for these paths.
+  // Use the public Orbis URL for social image previews.
   openGraph: {
     title: "Orbis — Collaborative Canvas and Docs",
     description:
