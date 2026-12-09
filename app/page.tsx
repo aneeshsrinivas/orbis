@@ -1,74 +1,108 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PricingPlans } from "@/components/PricingPlans";
-import { AUDIENCES, STEPS, SURFACES } from "./_data/landing";
+import { HeroCta } from "./_components/HeroCta";
+import { STEPS, SURFACES } from "./_data/landing";
+
+const EXAMPLE_FLOW = [
+  "Browse catalog",
+  "Add to cart",
+  "Checkout",
+  "Payment",
+  "Order confirmed",
+];
 
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
       <section className="bg-gradient-to-b from-primary/10 to-background px-6 py-20 md:px-10 md:py-28">
         <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
-          <SectionLabel>Early access</SectionLabel>
-
-          <h1 className="mt-2 max-w-3xl text-4xl font-semibold tracking-tight md:text-6xl">
+          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight md:text-6xl">
             Turn your next idea into a
             <span className="text-primary"> diagram and a spec</span>
           </h1>
 
           <p className="mt-6 max-w-xl text-lg text-muted-foreground">
             Chat with an AI agent that draws on your canvas and writes your
-            docs, while your whole team works alongside it in real time.
+            docs in the same workspace.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="lg" className="gap-2 text-base">
-              <Link href="/sign-up">
-                Start building free <ArrowRight className="size-4" />
-              </Link>
-            </Button>
+            <HeroCta />
             <Button asChild size="lg" variant="outline" className="text-base">
-              <Link href="#how-it-works">See how it works</Link>
+              <Link href="#example">See an example</Link>
             </Button>
           </div>
         </div>
       </section>
 
-      {/* Social proof — short and factual since there's no real customer logos yet at early access */}
-      <section className="border-t border-white/10 px-6 py-10 md:px-10">
-        <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 text-center sm:flex-row sm:justify-between sm:text-left">
-          <p className="text-sm text-muted-foreground">
-            Built for teams who sketch first and write specs second
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3 text-sm text-muted-foreground/70">
-            {AUDIENCES.map((audience) => (
-              <span key={audience}>{audience}</span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Canvas + docs + team — the proof that this is a "workspace," not just a canvas app.
-          The rows' copy lives in _data/landing.ts. */}
       <section
-        id="product"
-        className="border-t border-white/10 px-6 py-24 md:px-10"
+        id="example"
+        className="scroll-mt-20 border-t border-white/10 px-6 py-16 md:px-10"
       >
         <div className="mx-auto max-w-5xl">
           <div className="max-w-xl">
-            <SectionLabel>01 · Surfaces</SectionLabel>
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
-              One agent, one workspace, your whole team
+            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              Storefront flowchart to implementation spec
             </h2>
-            <p className="mt-4 text-muted-foreground">
-              Use Orbis to sketch systems on a shared canvas and turn them into
-              specs your team can edit together. The agent can work across both
-              the diagram and the document.
+            <p className="mt-2 text-sm text-muted-foreground">
+              Prompt: &ldquo;Draw a 5-step storefront checkout flow on the canvas and write the spec in the doc.&rdquo;
             </p>
           </div>
 
-          <div className="mt-16 flex flex-col gap-20">
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-white/3 p-5">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Canvas output
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {EXAMPLE_FLOW.map((step, idx) => (
+                  <div key={step} className="flex items-center gap-2">
+                    <span className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-foreground">
+                      {step}
+                    </span>
+                    {idx < EXAMPLE_FLOW.length - 1 && (
+                      <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-xs text-muted-foreground">
+                Ask the agent to create flowcharts, architectures, or entity-relationship diagrams.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/3 p-5">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Document output
+              </p>
+              <div className="mt-4 space-y-2 text-xs text-muted-foreground">
+                <p className="font-semibold text-foreground">## Storefront Checkout Spec</p>
+                <p>1. <strong className="text-foreground">Catalog &amp; Cart:</strong> Persist line items by session.</p>
+                <p>2. <strong className="text-foreground">Checkout &amp; Payment:</strong> Validate shipping, then authorize payment intent.</p>
+                <p>3. <strong className="text-foreground">Confirmation:</strong> Create immutable order record and notify user.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="product"
+        className="scroll-mt-20 border-t border-white/10 px-6 py-20 md:px-10"
+      >
+        <div className="mx-auto max-w-5xl">
+          <div className="max-w-xl">
+            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+              One agent, one workspace
+            </h2>
+            <p className="mt-4 text-muted-foreground">
+              Sketch systems on a shared canvas, turn them into specs in the
+              document, and track every workspace on a Kanban board.
+            </p>
+          </div>
+
+          <div className="mt-14 flex flex-col gap-16">
             {SURFACES.map(({ icon: Icon, visual: Visual, ...surface }, i) => (
               <SurfaceRow
                 key={surface.title}
@@ -82,15 +116,13 @@ export default function Home() {
         </div>
       </section>
 
-      {/* How it works — sets expectations for the shape-by-shape drawing before the CTA */}
       <section
         id="how-it-works"
-        className="border-t border-white/10 px-6 py-24 md:px-10"
+        className="scroll-mt-20 border-t border-white/10 px-6 py-20 md:px-10"
       >
         <div className="mx-auto max-w-5xl">
-          <SectionLabel>02 · The route</SectionLabel>
           <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            Watch it think, not just the result
+            From prompt to diagram to spec
           </h2>
           <div className="mt-12 grid gap-10 md:grid-cols-3">
             {STEPS.map((step, i) => (
@@ -103,43 +135,6 @@ export default function Home() {
               </Step>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Pricing: the same plans, prices and checkout as the pricing page, straight from Clerk */}
-      <section
-        id="pricing"
-        className="border-t border-white/10 px-6 py-24 md:px-10"
-      >
-        <div className="mx-auto mb-12 max-w-5xl text-center">
-          <SectionLabel>03 · Pricing</SectionLabel>
-          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            Start free, upgrade when it clicks
-          </h2>
-          <p className="mx-auto mt-4 max-w-lg text-muted-foreground">
-            Upgrade just yourself, or your whole team, billed per member.
-          </p>
-        </div>
-        <PricingPlans />
-      </section>
-
-      <section className="border-t border-white/10 bg-gradient-to-t from-primary/10 to-background px-6 py-20 md:px-10">
-        <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
-          <Image
-            src="/brand/orbis-mark.png"
-            alt=""
-            width={40}
-            height={40}
-            className="opacity-80"
-          />
-          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            Start a workspace
-          </h2>
-          <Button asChild size="lg" className="gap-2 text-base">
-            <Link href="/sign-up">
-              Get started free <ArrowRight className="size-4" />
-            </Link>
-          </Button>
         </div>
       </section>
 
@@ -189,19 +184,8 @@ function SurfaceRow({
           ))}
         </ul>
       </div>
-      {/* Static mock UI for each surface */}
       <div className="flex-1">{visual}</div>
     </div>
-  );
-}
-
-// Map-legend style eyebrow above a heading, matching the corner annotations.
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mb-4 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-primary/80">
-      <span className="size-1.5 rotate-45 border border-primary/70" />
-      {children}
-    </p>
   );
 }
 
@@ -216,7 +200,6 @@ function Step({
 }) {
   return (
     <div>
-      {/* Waypoint on a dashed trail, so the steps read as one route */}
       <div className="flex items-center gap-3">
         <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-primary/60 font-mono text-[10px] text-primary">
           {number}

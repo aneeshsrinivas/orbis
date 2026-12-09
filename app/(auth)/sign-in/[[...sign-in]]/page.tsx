@@ -1,5 +1,10 @@
+import { redirect } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
 import { SignIn } from "@clerk/nextjs";
 
-export default function SignInPage() {
+export default async function SignInPage() {
+  const { userId } = await auth();
+  if (userId) redirect("/dashboard");
+
   return <SignIn />;
 }

@@ -12,6 +12,25 @@ import { useUpgradeDialog } from "@/components/UpgradeDialog";
 import { PROMPT_LIMIT_ERROR, UPGRADE_REASONS } from "@/lib/plan-limits";
 import { submitOnEnter } from "@/lib/utils";
 
+const TOOL_LABELS: Record<string, string> = {
+  createRectangle: "Drawing rectangle",
+  createEllipse: "Drawing ellipse",
+  createDiamond: "Drawing diamond",
+  createText: "Adding text",
+  createArrow: "Connecting shapes",
+  updateShape: "Updating shape",
+  deleteShapes: "Removing shapes",
+  createEntityTable: "Creating ERD table",
+  addColumn: "Adding table column",
+  updateColumn: "Updating table column",
+  removeColumn: "Removing table column",
+  connectRelationship: "Connecting relationship",
+  insertDocContent: "Writing to document",
+  updateDocBlock: "Updating document block",
+  deleteDocBlocks: "Removing document blocks",
+  replaceDoc: "Rewriting document",
+};
+
 export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; isReady: boolean }) {
   const [input, setInput] = useState("");
   const { messages, sendMessage, stop, status, error } = chat;
@@ -93,12 +112,29 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
                       const toolName = isDynamicToolUIPart(part)
                         ? part.toolName
                         : part.type.replace(/^tool-/, "");
+                      const label = TOOL_LABELS[toolName] ?? toolName;
+                      const output =
+                        part.state === "output-available" && typeof part.output === "object" && part.output !== null
+                          ? (part.output as { ok?: boolean; error?: string })
+                          : null;
+                      const isFailed = output?.ok === false;
+                      const statusIcon =
+                        part.state !== "output-available" ? "…" : isFailed ? "✕" : "✓";
+
                       return (
                         <div
                           key={i}
-                          className="rounded-md bg-black/20 px-2 py-1 text-xs text-muted-foreground"
+                          title={toolName}
+                          className={`rounded-md px-2 py-1 text-xs ${
+                            isFailed
+                              ? "bg-destructive/15 text-destructive"
+                              : "bg-black/20 text-muted-foreground"
+                          }`}
                         >
-                          {part.state === "output-available" ? "✓" : "…"} {toolName}
+                          <span>{statusIcon} {label}</span>
+                          {isFailed && output?.error && (
+                            <p className="mt-0.5 text-[11px] opacity-90">{output.error}</p>
+                          )}
                         </div>
                       );
                     }
@@ -139,6 +175,7 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
 
           <div className="flex shrink-0 items-end gap-2 border-t border-white/6 p-3">
             <textarea
+              aria-label="Prompt input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={submitOnEnter(handleSend)}
@@ -149,11 +186,11 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
             />
             <MicButton value={input} onChange={setInput} disabled={!isReady} />
             {isBusy ? (
-              <Button size="icon" variant="secondary" onClick={stop}>
+              <Button size="icon" variant="secondary" onClick={stop} aria-label="Stop generation">
                 <Square className="size-3.5" />
               </Button>
             ) : (
-              <Button size="icon" onClick={handleSend} disabled={!input.trim() || !isReady}>
+              <Button size="icon" onClick={handleSend} disabled={!input.trim() || !isReady} aria-label="Send prompt">
                 <Send className="size-4" />
               </Button>
             )}

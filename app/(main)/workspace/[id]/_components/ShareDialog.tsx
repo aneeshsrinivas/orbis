@@ -195,26 +195,30 @@ export function ShareDialog({
         <div className="space-y-3">
           <Label className="flex items-center gap-1.5">
             Export as PDF
-            {!canExportPdf && <Lock className="size-3 text-muted-foreground" />}
+            {!canExportPdf && (
+              <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                <Lock className="size-3" /> Paid plan required
+              </span>
+            )}
           </Label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-2">
             <Button
               variant="outline"
-              className="gap-2"
+              className="justify-start gap-2"
               onClick={canExportPdf ? exportDoc : () => showUpgrade("pdfExport")}
               disabled={canExportPdf && (!docEditor || exporting !== null)}
             >
               <FileText className="size-4" />
-              {exporting === "doc" ? "Exporting..." : "Doc"}
+              {exporting === "doc" ? "Exporting document..." : "Download document PDF"}
             </Button>
             <Button
               variant="outline"
-              className="gap-2"
+              className="justify-start gap-2"
               onClick={canExportPdf ? exportCanvas : () => showUpgrade("pdfExport")}
               disabled={canExportPdf && (!canvasEditor || exporting !== null)}
             >
               <LayoutGrid className="size-4" />
-              {exporting === "canvas" ? "Exporting..." : "Canvas"}
+              {exporting === "canvas" ? "Exporting canvas..." : "Download canvas PDF"}
             </Button>
           </div>
           {canExportPdf && (!docEditor || !canvasEditor) && (

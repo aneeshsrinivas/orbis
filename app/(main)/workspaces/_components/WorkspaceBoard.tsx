@@ -123,7 +123,7 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
                                       variant="ghost"
                                       size="icon"
                                       aria-label="Workspace options"
-                                      className="absolute top-2 right-2 size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                      className="absolute top-2 right-2 size-7 opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                                     >
                                       <MoreHorizontal className="size-4" />
                                     </Button>
@@ -133,6 +133,24 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
                                       <Pencil className="size-4" />
                                       Edit
                                     </DropdownMenuItem>
+                                    {WORKSPACE_STATUSES.filter((col) => col.status !== workspace.status).map((col) => (
+                                      <DropdownMenuItem
+                                        key={col.status}
+                                        onSelect={() => {
+                                          void handleDragEnd({
+                                            draggableId: workspace.id,
+                                            type: "DEFAULT",
+                                            source: { droppableId: workspace.status, index },
+                                            destination: { droppableId: col.status, index: 0 },
+                                            reason: "DROP",
+                                            mode: "FLUID",
+                                            combine: null,
+                                          });
+                                        }}
+                                      >
+                                        Move to {col.title}
+                                      </DropdownMenuItem>
+                                    ))}
                                     <DropdownMenuItem variant="destructive" onSelect={() => openFor(workspace, "delete")}>
                                       <Trash2 className="size-4" />
                                       Delete

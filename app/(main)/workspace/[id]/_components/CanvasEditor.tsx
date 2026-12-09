@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import {
   Tldraw,
@@ -77,7 +77,8 @@ export function CanvasEditor({
   initialSnapshot: TLEditorSnapshot | null;
 }) {
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { setCanvasEditor } = useWorkspaceEditors();
+  const [isEmpty, setIsEmpty] = useState(!initialSnapshot);
+  const { setCanvasEditor, canvasEditor } = useWorkspaceEditors();
   const { user } = useUser();
 
   // Gives other collaborators this user's real name/avatar on their cursor instead of "New User".
@@ -124,19 +125,24 @@ export function CanvasEditor({
     if (initialSnapshot && editor.getCurrentPageShapeIds().size === 0) {
       editor.loadSnapshot(initialSnapshot);
     }
+    setIsEmpty(editor.getCurrentPageShapeIds().size === 0);
+
+    const flushSave = () => {
+      if (saveTimeout.current) {
+        clearTimeout(saveTimeout.current);
+        saveTimeout.current = null;
+      }
+      const plainSnapshot = JSON.parse(
+        JSON.stringify(editor.getSnapshot())
+      ) as Prisma.InputJsonValue;
+      void saveCanvasContent(workspaceId, plainSnapshot);
+    };
 
     editor.store.listen(
       () => {
+        setIsEmpty(editor.getCurrentPageShapeIds().size === 0);
         if (saveTimeout.current) clearTimeout(saveTimeout.current);
-        saveTimeout.current = setTimeout(() => {
-          // getSnapshot() carries non-plain internals (schema is a class instance, not JSON) that
-          // occasionally fail to cross the Server Action boundary as "opaque temporary reference"
-          // errors — round-tripping through JSON strips those and leaves genuinely plain data.
-          const plainSnapshot = JSON.parse(
-            JSON.stringify(editor.getSnapshot())
-          ) as Prisma.InputJsonValue;
-          saveCanvasContent(workspaceId, plainSnapshot);
-        }, SAVE_DEBOUNCE_MS);
+        saveTimeout.current = setTimeout(flushSave, SAVE_DEBOUNCE_MS);
       },
       { source: "user", scope: "document" }
     );
@@ -153,14 +159,17 @@ export function CanvasEditor({
       { source: "user", scope: "all" }
     );
 
-    // Clear it on unmount (e.g. switching to the Document view) so nothing keeps a disposed editor.
-    return () => setCanvasEditor(null);
+    // Flush any pending debounced save and clear the ref on unmount so nothing keeps a disposed editor.
+    return () => {
+      if (saveTimeout.current) flushSave();
+      setCanvasEditor(null);
+    };
   };
 
   return (
     // isolate keeps tldraw's high z-index layers inside the canvas, so dialogs render above them.
     // The toolbar moves up into the space left by the hidden page menu (! beats tldraw.css).
-    <div className="isolate h-full [&_.tlui-main-toolbar--vertical]:top-4!">
+    <div className="relative isolate h-full [&_.tlui-main-toolbar--vertical]:top-4!">
       <Tldraw
         store={store}
         user={currentUser}
@@ -170,6 +179,35 @@ export function CanvasEditor({
         shapeUtils={shapeUtils}
         licenseKey={process.env.NEXT_PUBLIC_TLDRAW_LICENSE_KEY}
       />
+      {isEmpty && canvasEditor && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-card/90 px-4 py-3 text-xs shadow-lg backdrop-blur-md">
+            <span className="text-muted-foreground mr-1">Empty canvas:</span>
+            <button
+              type="button"
+              onClick={() => canvasEditor.setCurrentTool("geo")}
+              className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-medium text-foreground hover:bg-white/10"
+            >
+              Draw a shape
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const center = canvasEditor.getViewportScreenCenter();
+                const pagePoint = canvasEditor.screenToPage(center);
+                canvasEditor.createShape({
+                  type: "entity-table",
+                  x: pagePoint.x - 110,
+                  y: pagePoint.y - 60,
+                });
+              }}
+              className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-medium text-foreground hover:bg-white/10"
+            >
+              Add an ERD table
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

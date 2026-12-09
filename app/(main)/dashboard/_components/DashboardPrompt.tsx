@@ -6,7 +6,7 @@ import { ArrowUp } from "lucide-react";
 import { createWorkspace } from "@/actions/workspace";
 import { useFetch } from "@/hooks/use-fetch";
 import { Button } from "@/components/ui/button";
-import { MicButton } from "@/components/MicButton";
+import { WorkspaceDialog } from "@/components/WorkspaceDialog";
 import { useUpgradeDialog } from "@/components/UpgradeDialog";
 import { UPGRADE_REASONS } from "@/lib/plan-limits";
 import { submitOnEnter } from "@/lib/utils";
@@ -19,14 +19,19 @@ const EXAMPLE_PROMPTS = [
   "Plan the architecture for a chat app",
 ];
 
-// "design a blog schema: users, posts..." -> "Design a blog schema: users, posts", cut on a word.
+// "Draw a vertical storefront flowchart on the canvas" -> "Vertical storefront flowchart"
 function nameFromPrompt(prompt: string) {
   const firstLine = prompt.trim().split("\n")[0];
+  const stripped = firstLine.replace(/^(draw|create|design|build|make|plan|map out|generate)\s+(a|an|the)?\s*/i, "");
+  const source = stripped || firstLine;
   const name =
-    firstLine.length <= MAX_NAME_LENGTH
-      ? firstLine
-      : firstLine.slice(0, MAX_NAME_LENGTH).replace(/\s+\S*$/, "");
-  const clean = name.replace(/[\s.,:;!?-]+$/, "");
+    source.length <= MAX_NAME_LENGTH
+      ? source
+      : source.slice(0, MAX_NAME_LENGTH).replace(/\s+\S*$/, "");
+  const clean = name
+    .replace(/\s+(on|in|for|with|to|of|and|the|a|an)$/i, "")
+    .replace(/[\s.,:;!?-]+$/, "");
+  if (!clean) return "Untitled workspace";
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
@@ -64,18 +69,24 @@ export function DashboardPrompt() {
           autoFocus
           className="field-sizing-content max-h-60 min-h-14 w-full resize-none bg-transparent px-2 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/70"
         />
-        <div className="mt-1 flex items-center justify-between gap-2 pl-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-2">
           <span className="text-xs text-muted-foreground/70">Shift + Enter for a new line</span>
-          <div className="flex items-center gap-1.5">
-            <MicButton value={prompt} onChange={setPrompt} disabled={busy} className="rounded-full" />
+          <div className="flex items-center gap-2">
+            <WorkspaceDialog
+              trigger={
+                <Button type="button" variant="outline" size="sm" disabled={busy}>
+                  Start blank
+                </Button>
+              }
+            />
             <Button
-              size="icon"
+              size="sm"
               onClick={handleSubmit}
               disabled={!prompt.trim() || busy}
-              aria-label="Create workspace"
-              className="rounded-full shadow-lg shadow-primary/25"
+              className="gap-1.5 shadow-lg shadow-primary/25"
             >
-              <ArrowUp className="size-4" />
+              {busy ? "Generating…" : "Generate workspace"}
+              <ArrowUp className="size-3.5" />
             </Button>
           </div>
         </div>
