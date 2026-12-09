@@ -20,11 +20,13 @@ export type WorkspaceCardData = {
 export function WorkspaceCard({
   workspace,
   showStatus = false,
+  fromBoard = false,
   highlighted = false,
   actions,
 }: {
   workspace: WorkspaceCardData;
   showStatus?: boolean;
+  fromBoard?: boolean;
   highlighted?: boolean;
   actions?: React.ReactNode;
 }) {
@@ -37,7 +39,7 @@ export function WorkspaceCard({
       {/* after:inset-0 stretches the link over the whole card, so `actions` can sit on top
           without being nested inside the link. */}
       <Link
-        href={`/workspace/${workspace.id}`}
+        href={`/workspace/${workspace.id}${fromBoard ? "?from=board" : ""}`}
         draggable={false}
         className="line-clamp-2 pr-7 text-sm leading-snug font-medium after:absolute after:inset-0"
       >

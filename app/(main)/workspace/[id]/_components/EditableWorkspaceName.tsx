@@ -29,6 +29,7 @@ export function EditableWorkspaceName({
   if (editing) {
     return (
       <input
+        aria-label="Workspace name"
         value={name}
         onChange={(e) => setName(e.target.value)}
         onBlur={commit}
@@ -40,15 +41,16 @@ export function EditableWorkspaceName({
           }
         }}
         autoFocus
-        className="rounded-md border border-input bg-transparent px-1.5 py-0.5 text-sm font-medium outline-none focus:border-ring"
+        className="w-full min-w-0 rounded-md border border-input bg-transparent px-1.5 py-0.5 text-sm font-medium outline-none focus:border-ring"
       />
     );
   }
 
   return (
     <button
+      title={name}
       onClick={() => setEditing(true)}
-      className="rounded-md px-1.5 py-0.5 text-sm font-medium transition-colors hover:bg-accent"
+      className="min-w-0 truncate rounded-md px-1.5 py-0.5 text-sm font-medium transition-colors hover:bg-accent"
     >
       {name}
     </button>

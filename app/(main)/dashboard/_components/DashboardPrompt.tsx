@@ -54,15 +54,16 @@ export function DashboardPrompt() {
   };
 
   return (
-    <section className="topo-bg mx-auto mb-14 w-full max-w-4xl px-6 py-10 text-center">
+    <section className="mx-auto mb-8 w-full max-w-4xl py-6 text-center sm:mb-10">
       <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">What are we planning today?</h2>
       <p className="mt-2 text-muted-foreground">Describe it, and the agent drafts the doc and the canvas for you.</p>
 
-      <div className="mx-auto mt-7 max-w-3xl rounded-3xl border border-white/12 bg-card/80 p-3 text-left shadow-2xl shadow-black/40 backdrop-blur transition focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10">
+      <div className="mx-auto mt-5 max-w-3xl rounded-3xl border border-white/12 bg-card/80 p-3 text-left shadow-2xl shadow-black/40 backdrop-blur transition focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10">
         <textarea
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={submitOnEnter(handleSubmit)}
+          aria-label="Workspace prompt"
           placeholder="e.g. Design the database for a food delivery app and document it"
           rows={2}
           disabled={busy}

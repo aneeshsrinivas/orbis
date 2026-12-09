@@ -1,91 +1,89 @@
-// Static mock UIs for the landing page's "three surfaces" section — not interactive,
-// just enough visual detail to read as a real product screen rather than an empty box.
+import { ArrowDown, FileText, KanbanSquare, Workflow } from "lucide-react";
 
-export function CanvasMock() {
-  return (
-    <Frame>
-      <svg viewBox="0 0 100 62.5" className="h-full w-full">
-        <defs>
-          <marker id="mockArrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-            <path d="M0,0 L6,3 L0,6 Z" fill="oklch(0.74 0.16 55)" />
-          </marker>
-        </defs>
-        <rect x="10" y="14" width="26" height="15" rx="1.5" className="fill-white/6 stroke-white/25" strokeWidth="0.4" />
-        <text x="23" y="23" textAnchor="middle" className="fill-foreground text-[3px]">User signs up</text>
-        <rect x="62" y="14" width="26" height="15" rx="1.5" className="fill-white/6 stroke-white/25" strokeWidth="0.4" />
-        <text x="75" y="21" textAnchor="middle" className="fill-foreground text-[3px]">
-          <tspan x="75">Send welcome</tspan>
-          <tspan x="75" dy="3.8">email</tspan>
-        </text>
-        <line x1="36" y1="21.5" x2="61" y2="21.5" stroke="oklch(0.74 0.16 55)" strokeWidth="0.5" markerEnd="url(#mockArrow)" />
-        <rect x="36" y="38" width="26" height="15" rx="1.5" className="fill-white/6 stroke-white/25" strokeWidth="0.4" />
-        <text x="49" y="45" textAnchor="middle" className="fill-foreground text-[3px]">
-          <tspan x="49">Onboarding</tspan>
-          <tspan x="49" dy="3.8">checklist</tspan>
-        </text>
-        <path d="M75 29 Q 75 38 62 44" fill="none" stroke="oklch(0.74 0.16 55)" strokeWidth="0.5" markerEnd="url(#mockArrow)" />
-      </svg>
-    </Frame>
-  );
-}
+const checkoutStages = ["Browse catalog", "Review cart", "Enter shipping details"];
 
-export function DocsMock() {
+const boardCards = [
+  { status: "Planning", title: "Inventory checks", detail: "Define stock validation", accent: "text-muted-foreground" },
+  { status: "In progress", title: "Payment retry", detail: "Keep the cart after a decline", accent: "text-sky-300" },
+  { status: "In review", title: "Checkout spec", detail: "Review the acceptance criteria", accent: "text-amber-300" },
+  { status: "Done", title: "Cart persistence", detail: "Restore the session cart", accent: "text-emerald-300" },
+];
+
+export function StorefrontExample() {
   return (
-    <Frame>
-      <div className="flex h-full flex-col gap-2.5 p-5">
-        <div className="h-3 w-2/5 rounded bg-white/20" />
-        <div className="h-2 w-full rounded bg-white/8" />
-        <div className="h-2 w-11/12 rounded bg-white/8" />
-        <div className="h-2 w-4/5 rounded bg-white/8" />
-        <div className="mt-2 h-2.5 w-1/3 rounded bg-white/15" />
-        <div className="flex items-center gap-2">
-          <span className="size-1.5 rounded-full bg-primary" />
-          <div className="h-2 w-3/4 rounded bg-white/8" />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="size-1.5 rounded-full bg-primary" />
-          <div className="h-2 w-2/3 rounded bg-white/8" />
-        </div>
+    <div className="mt-8 overflow-hidden rounded-2xl border border-white/12 bg-card shadow-2xl shadow-black/30">
+      <div className="border-b border-white/10 bg-white/4 px-5 py-4 sm:px-7">
+        <p className="text-sm font-semibold">Storefront checkout</p>
+        <p className="mt-1 text-sm text-muted-foreground">Read-only example · sample workspace</p>
       </div>
-    </Frame>
-  );
-}
 
-// Mirrors the real dashboard board: four status columns of workspace cards, with teammate
-// avatars on the cards someone is working in right now.
-export function BoardMock() {
-  const columns = [
-    { title: "Planning", cards: [{ live: null }, { live: null }] },
-    { title: "In progress", cards: [{ live: "bg-sky-400" }, { live: null }] },
-    { title: "In review", cards: [{ live: "bg-violet-400" }] },
-    { title: "Done", cards: [{ live: null }, { live: null }, { live: null }] },
-  ];
-  return (
-    <Frame>
-      <div className="grid h-full grid-cols-4 gap-2 p-4">
-        {columns.map((col) => (
-          <div key={col.title} className="flex flex-col gap-2 rounded-lg bg-white/3 p-2">
-            <span className="text-[9px] font-medium whitespace-nowrap text-muted-foreground">{col.title}</span>
-            {col.cards.map((card, i) => (
-              <div key={i} className="flex h-12 flex-col gap-1.5 rounded-md border border-white/10 bg-white/6 p-2">
-                <div className="h-1.5 w-3/4 rounded bg-white/20" />
-                <div className="h-1 w-full rounded bg-white/8" />
-                {card.live && <span className={`mt-auto size-2 self-end rounded-full ${card.live}`} />}
-              </div>
+      <div className="grid md:grid-cols-[4fr_5fr]">
+        <section aria-labelledby="example-canvas" className="min-w-0 border-b border-white/10 p-5 sm:p-7 md:border-r md:border-b-0">
+          <h3 id="example-canvas" className="flex items-center gap-2 text-sm font-semibold">
+            <Workflow aria-hidden="true" className="size-4 text-primary" />
+            Checkout flowchart
+          </h3>
+          <ol className="mx-auto mt-5 grid max-w-sm gap-2 text-center text-sm">
+            {checkoutStages.map((stage) => (
+              <li key={stage} className="grid justify-items-center gap-2">
+                <div className="w-full rounded-lg border border-white/15 bg-background px-3 py-2">{stage}</div>
+                <ArrowDown aria-hidden="true" className="size-4 text-muted-foreground" />
+              </li>
             ))}
-          </div>
-        ))}
-      </div>
-    </Frame>
-  );
-}
+            <li>
+              <p className="rounded-lg border border-primary/45 bg-primary/10 px-3 py-2 font-semibold">
+                Was payment approved?
+              </p>
+              <ul className="mt-2 grid grid-cols-2 gap-2">
+                <li className="rounded-lg border border-emerald-400/25 bg-emerald-400/8 px-2 py-3">
+                  <strong className="block text-emerald-300">Yes</strong>
+                  Confirm order
+                </li>
+                <li className="rounded-lg border border-amber-400/25 bg-amber-400/8 px-2 py-3">
+                  <strong className="block text-amber-300">No</strong>
+                  Keep cart and retry
+                </li>
+              </ul>
+            </li>
+          </ol>
+        </section>
 
-function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="survey-frame">
-      <div className="aspect-4/3 overflow-hidden rounded-2xl border border-white/10 bg-card/40 shadow-xl shadow-black/30">
-        {children}
+        <section aria-labelledby="example-doc" className="min-w-0 p-5 sm:p-7">
+          <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <FileText aria-hidden="true" className="size-4 text-primary" />
+            Document
+          </p>
+          <h3 id="example-doc" className="mt-4 text-xl font-semibold">Storefront checkout spec</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Guide shoppers from a session cart to a confirmed order and let them recover from a declined payment.
+          </p>
+          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm">
+            <li>Restore cart contents when a shopper returns to checkout.</li>
+            <li>Validate shipping details before submitting payment.</li>
+            <li>Confirm the order only after payment is approved.</li>
+          </ul>
+          <div className="mt-5 rounded-lg border-l-2 border-primary bg-primary/8 p-3 text-sm">
+            <p className="font-semibold">Acceptance criterion</p>
+            <p className="mt-1">If payment is declined, keep the cart, offer another attempt, and create no order.</p>
+          </div>
+        </section>
       </div>
+
+      <section aria-labelledby="example-board" className="border-t border-white/10 p-5 sm:p-7">
+        <h3 id="example-board" className="flex items-center gap-2 text-sm font-semibold">
+          <KanbanSquare aria-hidden="true" className="size-4 text-primary" />
+          Storefront workspace board
+        </h3>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {boardCards.map(({ status, title, detail, accent }) => (
+            <li key={status} className="rounded-lg border border-white/10 bg-background p-3 text-sm">
+              <p className={accent}>{status}</p>
+              <p className="mt-2 font-semibold">{title}</p>
+              <p className="mt-1 text-muted-foreground">{detail}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

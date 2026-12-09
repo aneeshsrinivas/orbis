@@ -115,6 +115,7 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
                           <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}>
                             <WorkspaceCard
                               workspace={workspace}
+                              fromBoard
                               highlighted={snapshot.isDragging}
                               actions={
                                 <DropdownMenu>

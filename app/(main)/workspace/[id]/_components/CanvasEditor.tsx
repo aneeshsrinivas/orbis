@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useUser } from "@clerk/nextjs";
 import {
   Tldraw,
@@ -76,9 +77,10 @@ export function CanvasEditor({
   workspaceId: string;
   initialSnapshot: TLEditorSnapshot | null;
 }) {
-  const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retrySave = useRef<(() => void) | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [isEmpty, setIsEmpty] = useState(!initialSnapshot);
-  const { setCanvasEditor, canvasEditor } = useWorkspaceEditors();
+  const { setCanvasEditor, canvasEditor, queueCanvasSave } = useWorkspaceEditors();
   const { user } = useUser();
 
   // Gives other collaborators this user's real name/avatar on their cursor instead of "New User".
@@ -127,28 +129,46 @@ export function CanvasEditor({
     }
     setIsEmpty(editor.getCurrentPageShapeIds().size === 0);
 
-    const flushSave = () => {
-      if (saveTimeout.current) {
-        clearTimeout(saveTimeout.current);
-        saveTimeout.current = null;
+    let saveTimeout: ReturnType<typeof setTimeout> | undefined;
+    let revision = 0;
+    let active = true;
+
+    const flushSave = async () => {
+      clearTimeout(saveTimeout);
+      saveTimeout = undefined;
+      const savingRevision = revision;
+
+      if (active) setSaveStatus("saving");
+
+      try {
+        const snapshot = JSON.parse(JSON.stringify(editor.getSnapshot())) as Prisma.InputJsonValue;
+        await queueCanvasSave(() => saveCanvasContent(workspaceId, snapshot));
+
+        if (active && revision === savingRevision) setSaveStatus("saved");
+      } catch {
+        if (active && revision === savingRevision) {
+          setSaveStatus("failed");
+        } else if (!active && revision === savingRevision) {
+          toast.error("The last canvas changes could not be saved.");
+        }
       }
-      const plainSnapshot = JSON.parse(
-        JSON.stringify(editor.getSnapshot())
-      ) as Prisma.InputJsonValue;
-      void saveCanvasContent(workspaceId, plainSnapshot);
     };
 
-    editor.store.listen(
+    retrySave.current = () => void flushSave();
+
+    const stopSaving = editor.store.listen(
       () => {
         setIsEmpty(editor.getCurrentPageShapeIds().size === 0);
-        if (saveTimeout.current) clearTimeout(saveTimeout.current);
-        saveTimeout.current = setTimeout(flushSave, SAVE_DEBOUNCE_MS);
+        revision += 1;
+        setSaveStatus("saving");
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(() => void flushSave(), SAVE_DEBOUNCE_MS);
       },
       { source: "user", scope: "document" }
     );
 
     // Arrows drawn onto an ERD table snap to the nearest row (see snapArrowToRow.ts).
-    editor.store.listen(
+    const stopSnapping = editor.store.listen(
       (entry) => {
         for (const record of Object.values(entry.changes.added)) {
           if (record.typeName === "binding" && record.type === "arrow") {
@@ -161,7 +181,11 @@ export function CanvasEditor({
 
     // Flush any pending debounced save and clear the ref on unmount so nothing keeps a disposed editor.
     return () => {
-      if (saveTimeout.current) flushSave();
+      active = false;
+      retrySave.current = null;
+      stopSaving();
+      stopSnapping();
+      if (saveTimeout !== undefined) void flushSave();
       setCanvasEditor(null);
     };
   };
@@ -179,6 +203,24 @@ export function CanvasEditor({
         shapeUtils={shapeUtils}
         licenseKey={process.env.NEXT_PUBLIC_TLDRAW_LICENSE_KEY}
       />
+      {saveStatus !== "idle" && (
+        <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-md border border-white/10 bg-card px-3 py-2 text-xs shadow-sm">
+          <span role="status">
+            {saveStatus === "saving" && "Saving canvas…"}
+            {saveStatus === "saved" && "Canvas saved"}
+            {saveStatus === "failed" && "Canvas save failed"}
+          </span>
+          {saveStatus === "failed" && (
+            <button
+              type="button"
+              className="font-medium text-primary underline"
+              onClick={() => retrySave.current?.()}
+            >
+              Retry save
+            </button>
+          )}
+        </div>
+      )}
       {isEmpty && canvasEditor && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-card/90 px-4 py-3 text-xs shadow-lg backdrop-blur-md">

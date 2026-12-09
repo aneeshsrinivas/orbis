@@ -16,7 +16,7 @@ export function SiteHeader() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-20 flex h-18 items-center justify-between border-b border-white/6 bg-background/70 px-4 backdrop-blur-md sm:px-6 md:px-10">
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-2 sm:gap-6">
         <Link href={isSignedIn && !isLandingPage ? "/dashboard" : "/"} className="flex items-center gap-2 shrink-0">
           <Image src="/brand/orbis-mark.png" alt="" width={32} height={32} priority />
           <span className="text-xl font-semibold tracking-tight">Orbis</span>
@@ -34,7 +34,7 @@ export function SiteHeader() {
           <nav aria-label="App navigation" className="flex items-center gap-1 sm:gap-2">
             <Link
               href="/dashboard"
-              className={`rounded-md px-2.5 py-1.5 text-sm transition-colors ${
+              className={`rounded-md px-1.5 py-1.5 text-sm transition-colors sm:px-2.5 ${
                 pathname === "/dashboard"
                   ? "bg-white/10 font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -44,7 +44,7 @@ export function SiteHeader() {
             </Link>
             <Link
               href="/workspaces"
-              className={`rounded-md px-2.5 py-1.5 text-sm transition-colors ${
+              className={`rounded-md px-1.5 py-1.5 text-sm transition-colors sm:px-2.5 ${
                 pathname.startsWith("/workspaces")
                   ? "bg-white/10 font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -61,17 +61,15 @@ export function SiteHeader() {
           <div className="h-8 w-20 animate-pulse rounded-md bg-white/5" aria-hidden="true" />
         ) : isSignedIn ? (
           <>
-            <div className="hidden sm:block">
-              <OrganizationSwitcher afterCreateOrganizationUrl="/dashboard" afterSelectOrganizationUrl="/dashboard" />
-            </div>
-            {isLandingPage ? (
-              <Button asChild size="sm">
-                <Link href="/dashboard">Open dashboard</Link>
-              </Button>
-            ) : (
-              <div className="hidden md:block">
-                <PlanButton />
-              </div>
+            {!isLandingPage && (
+              <>
+                <div className="hidden sm:block">
+                  <OrganizationSwitcher afterCreateOrganizationUrl="/dashboard" afterSelectOrganizationUrl="/dashboard" />
+                </div>
+                <div className="hidden md:block">
+                  <PlanButton />
+                </div>
+              </>
             )}
             <UserButton />
           </>

@@ -51,7 +51,7 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
     // A resizable group of its own, laid over the workspace below the header, so opening the chat
     // doesn't resize the doc and canvas. The empty left panel lets clicks through to the editors;
     // only the handle and the chat itself take them. Sizes are in px.
-    <div className="pointer-events-none fixed inset-x-0 top-14 bottom-0 z-30">
+    <div className="pointer-events-none fixed inset-x-0 top-24 bottom-0 z-30 md:top-14">
       <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel />
         <ResizableHandle className="pointer-events-auto" />
@@ -59,7 +59,7 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
           defaultSize={360}
           minSize={280}
           maxSize={640}
-          className="pointer-events-auto flex flex-col border-l border-white/10 bg-card shadow-2xl"
+          className="pointer-events-auto flex flex-col border-l border-white/10 bg-card shadow-2xl max-md:fixed max-md:inset-x-0 max-md:top-24 max-md:bottom-0 max-md:w-full!"
         >
           <div className="flex h-14 shrink-0 items-center gap-2 border-b border-white/6 px-4 text-sm font-medium">
             <Image src="/brand/orbis-mark.png" alt="" width={18} height={18} className="size-4.5" />

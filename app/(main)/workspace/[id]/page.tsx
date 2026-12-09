@@ -31,8 +31,16 @@ export default async function WorkspacePage({
   searchParams,
 }: PageProps<"/workspace/[id]">) {
   const { id } = await params;
-  const { view: viewParam, prompt } = await searchParams;
+  const { view: viewParam, prompt, from } = await searchParams;
   const view = parseViewMode(viewParam);
+  const fromBoard = from === "board";
+
+  function workspaceViewHref(mode: ViewMode) {
+    const query = new URLSearchParams();
+    if (mode !== "both") query.set("view", mode);
+    if (fromBoard) query.set("from", "board");
+    return query.size ? `/workspace/${id}?${query}` : `/workspace/${id}`;
+  }
 
   // 404 rather than 403 so outsiders can't tell whether a workspace id exists.
   if (!(await canAccessWorkspace(id))) notFound();
@@ -58,15 +66,15 @@ export default async function WorkspacePage({
     <WorkspaceEditorsProvider>
       <div className="flex h-dvh flex-col overflow-hidden">
         {/* Logo (back to dashboard) and name left, view switcher centered, actions right. */}
-        <header className="flex h-14 shrink-0 items-center border-b border-white/6 bg-background px-4">
-          <div className="flex flex-1 items-center gap-3">
+        <header className="grid h-24 shrink-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 border-b border-white/6 bg-background px-3 md:h-14 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-1 md:px-4">
+          <div className="flex min-w-0 items-center gap-1.5 md:gap-3">
             <Link
-              href="/dashboard"
-              className="flex size-8 items-center justify-center rounded-md transition-opacity hover:opacity-80"
+              href={fromBoard ? "/workspaces" : "/dashboard"}
+              className="flex size-8 shrink-0 items-center justify-center rounded-md transition-opacity hover:opacity-80"
             >
               <Image
                 src="/brand/orbis-mark.png"
-                alt="Back to dashboard"
+                alt={fromBoard ? "Back to workspaces" : "Back to dashboard"}
                 width={24}
                 height={24}
                 className="size-6"
@@ -75,7 +83,7 @@ export default async function WorkspacePage({
             <EditableWorkspaceName workspaceId={id} initialName={workspace.name} />
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/3 p-1">
+          <div role="group" aria-label="Workspace view" className="col-span-2 row-start-2 flex justify-self-center items-center gap-1 rounded-lg border border-white/10 bg-white/3 p-1 md:col-span-1 md:row-start-1">
             {(["doc", "both", "canvas"] as const).map((mode) => (
               <Button
                 key={mode}
@@ -84,15 +92,15 @@ export default async function WorkspacePage({
                 size="sm"
                 className="capitalize"
               >
-                <Link href={mode === "both" ? `/workspace/${id}` : `/workspace/${id}?view=${mode}`}>
+                <Link aria-current={view === mode ? "page" : undefined} href={workspaceViewHref(mode)}>
                   {mode === "doc" ? "Document" : mode}
                 </Link>
               </Button>
             ))}
           </div>
 
-          <div className="flex flex-1 items-center justify-end gap-2">
-            <PlanButton upgradeOnlyWhenOut />
+          <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 md:col-start-3 md:gap-2">
+            <div className="hidden lg:block"><PlanButton upgradeOnlyWhenOut /></div>
             <ShareDialog
               workspaceId={id}
               workspaceName={workspace.name}
