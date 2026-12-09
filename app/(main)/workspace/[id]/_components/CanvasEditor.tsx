@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useUser } from "@clerk/nextjs";
 import {
   Tldraw,
+  ErrorBoundary,
   atom,
   useValue,
   computed,
@@ -20,6 +21,7 @@ import {
   type Editor,
   type TLEditorSnapshot,
   type TLComponents,
+  type TLStoreSnapshot,
 } from "tldraw";
 import { useSync, useSyncDemo } from "@tldraw/sync";
 import "tldraw/tldraw.css";
@@ -33,6 +35,13 @@ import { Button } from "@/components/ui/button";
 import { colorForUser } from "@/lib/utils";
 
 const SAVE_DEBOUNCE_MS = 1000;
+const OPEN_CANVAS_TIMEOUT_MS = 8_000;
+const canvasOptions = { maxFontsToLoadBeforeRender: 0 };
+
+type CanvasProps = {
+  workspaceId: string;
+  initialSnapshot: TLEditorSnapshot | TLStoreSnapshot | null;
+};
 
 const shapeUtils = [EntityTableShapeUtil];
 
@@ -61,6 +70,9 @@ const useCanvasSync = SYNC_URL
 // A cleaner, single-page canvas: no style panel, page menu or main menu, and a vertical toolbar
 // on the left with our Add table button.
 const components: TLComponents = {
+  // The workspace handles failure and retry outside the tldraw container.
+  ErrorFallback: ({ error }) => { throw error; },
+  LoadingScreen: null,
   StylePanel: null,
   PageMenu: null,
   MainMenu: null,
@@ -72,16 +84,113 @@ const components: TLComponents = {
   ),
 };
 
-export function CanvasEditor({
-  workspaceId,
-  initialSnapshot,
-}: {
-  workspaceId: string;
-  initialSnapshot: TLEditorSnapshot | null;
+function fitCanvasContent(editor: Editor) {
+  if (editor.getCurrentPageShapeIds().size === 0) {
+    const page = editor.getPages().find((item) => editor.getPageShapeIds(item).size > 0);
+    if (page) editor.setCurrentPage(page.id);
+  }
+  editor.zoomToFit();
+}
+
+function CanvasNotice({ message, onRetry, onViewSaved, loading }: {
+  message: string;
+  onRetry?: () => void;
+  onViewSaved?: () => void;
+  loading?: boolean;
 }) {
+  return (
+    <div className="absolute inset-0 z-10 grid place-items-center bg-background p-4">
+      <div className="grid max-w-sm gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+        <p role={loading ? "status" : "alert"}>{message}</p>
+        {(onRetry || onViewSaved) && (
+          <div className="flex flex-wrap gap-2">
+            {onRetry && <Button size="sm" onClick={onRetry}>Retry canvas</Button>}
+            {onViewSaved && <Button size="sm" variant="outline" onClick={onViewSaved}>View saved canvas</Button>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function CanvasEditor({ workspaceId, initialSnapshot }: CanvasProps) {
+  const [attempt, setAttempt] = useState(0);
+  const [showSaved, setShowSaved] = useState(false);
+  // Keep the most recent successful save available even if the route was prefetched earlier.
+  const [lastSave, setLastSave] = useState<TLEditorSnapshot | null>(null);
+  const saved = lastSave ?? initialSnapshot;
+  const viewSaved = saved ? () => setShowSaved(true) : undefined;
+
+  function retry() {
+    setShowSaved(false);
+    setAttempt((value) => value + 1);
+  }
+
+  if (showSaved && saved) {
+    return (
+      <div className="relative isolate flex h-full flex-col">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 text-sm">
+          <p>Last saved canvas · Read only</p>
+          <Button size="sm" variant="outline" onClick={retry}>Reconnect live canvas</Button>
+        </div>
+        <div className="relative min-h-0 flex-1">
+          <ErrorBoundary fallback={() => <CanvasNotice message="The saved canvas could not be displayed." onRetry={retry} />}>
+            <Tldraw
+              snapshot={saved}
+              shapeUtils={shapeUtils}
+              components={components}
+              options={canvasOptions}
+              onMount={(editor) => {
+                editor.updateInstanceState({ isReadonly: true });
+                fitCanvasContent(editor);
+              }}
+              colorScheme="dark"
+              licenseKey={process.env.NEXT_PUBLIC_TLDRAW_LICENSE_KEY}
+            />
+          </ErrorBoundary>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative isolate h-full">
+      <ErrorBoundary
+        key={attempt}
+        onError={(error) => console.error("Workspace canvas failed to open", error)}
+        fallback={() => <CanvasNotice message="The live canvas could not be opened." onRetry={retry} onViewSaved={viewSaved} />}
+      >
+        <LiveCanvasEditor
+          workspaceId={workspaceId}
+          initialSnapshot={saved}
+          onRetry={retry}
+          onViewSaved={viewSaved}
+          onSaved={setLastSave}
+        />
+      </ErrorBoundary>
+    </div>
+  );
+}
+
+function LiveCanvasEditor({ workspaceId, initialSnapshot, onRetry, onViewSaved, onSaved }: CanvasProps & {
+  onRetry: () => void;
+  onViewSaved?: () => void;
+  onSaved: (snapshot: TLEditorSnapshot) => void;
+}) {
+  const [slow, setSlow] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
   const retrySave = useRef<(() => void) | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const { setCanvasEditor, canvasEditor, queueCanvasSave, isAgentOpen, setAgentOpen } = useWorkspaceEditors();
+  useEffect(() => {
+    if (editorReady) return;
+    const timeout = setTimeout(() => setSlow(true), OPEN_CANVAS_TIMEOUT_MS);
+    return () => clearTimeout(timeout);
+  }, [editorReady]);
+
+  const hasShapes = useValue("canvas has shapes", () => (
+    !!canvasEditor?.getCurrentPageShapeIds().size
+  ), [canvasEditor]);
   const showCanvasStart = useValue("show canvas start actions", () => (
     !!canvasEditor && canvasEditor.getCurrentPageShapeIds().size === 0 && canvasEditor.isIn("select.idle")
   ), [canvasEditor]);
@@ -125,12 +234,15 @@ export function CanvasEditor({
   const store = useCanvasSync({ roomId: `outpost-${workspaceId}`, users });
 
   const handleMount = (editor: Editor) => {
-    setCanvasEditor(editor);
-    // Seed from Postgres only when the room is empty, so a joining user doesn't overwrite
-    // what others have already drawn.
-    if (initialSnapshot && editor.getCurrentPageShapeIds().size === 0) {
-      editor.loadSnapshot(initialSnapshot);
+    // Restore only document records and only when no page in the synced room has shapes.
+    // Saved zoom, selection and tool state belong to the old viewport.
+    if (initialSnapshot && !editor.store.query.records("shape").get().length) {
+      const document = "store" in initialSnapshot ? initialSnapshot : initialSnapshot.document;
+      editor.loadSnapshot({ document });
     }
+    fitCanvasContent(editor);
+    setCanvasEditor(editor);
+    setEditorReady(true);
 
     let saveTimeout: ReturnType<typeof setTimeout> | undefined;
     let revision = 0;
@@ -144,8 +256,9 @@ export function CanvasEditor({
       if (active) setSaveStatus("saving");
 
       try {
-        const snapshot = JSON.parse(JSON.stringify(editor.getSnapshot())) as Prisma.InputJsonValue;
-        await queueCanvasSave(() => saveCanvasContent(workspaceId, snapshot));
+        const snapshot = JSON.parse(JSON.stringify(editor.getSnapshot())) as TLEditorSnapshot;
+        await queueCanvasSave(() => saveCanvasContent(workspaceId, snapshot as unknown as Prisma.InputJsonValue));
+        onSaved(snapshot);
 
         if (active && revision === savingRevision) setSaveStatus("saved");
       } catch {
@@ -188,6 +301,7 @@ export function CanvasEditor({
       stopSaving();
       stopSnapping();
       if (saveTimeout !== undefined) void flushSave();
+      setEditorReady(false);
       setCanvasEditor(null);
     };
   };
@@ -197,15 +311,31 @@ export function CanvasEditor({
     // The toolbar moves up into the space left by the hidden page menu (! beats tldraw.css).
     <div className="relative isolate h-full [&_.tlui-main-toolbar--vertical]:top-4!">
       <Tldraw
+        className="isolate"
         store={store}
         user={currentUser}
         onMount={handleMount}
         components={components}
+        options={canvasOptions}
         colorScheme="dark"
         shapeUtils={shapeUtils}
         licenseKey={process.env.NEXT_PUBLIC_TLDRAW_LICENSE_KEY}
       />
-      {saveStatus !== "idle" && (
+      {!editorReady && (
+        <CanvasNotice
+          message={slow ? "The live canvas is taking longer than expected to open." : "Opening canvas…"}
+          onRetry={slow ? onRetry : undefined}
+          onViewSaved={slow ? onViewSaved : undefined}
+          loading
+        />
+      )}
+      {editorReady && hasShapes && canvasEditor && (
+        <Button size="sm" variant="secondary" className="absolute top-3 right-3 z-10"
+          onClick={() => fitCanvasContent(canvasEditor)}>
+          Fit diagram
+        </Button>
+      )}
+      {editorReady && saveStatus !== "idle" && (
         <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-md border border-white/10 bg-card px-3 py-2 text-xs shadow-sm">
           <span role="status">
             {saveStatus === "saving" && "Saving canvas…"}

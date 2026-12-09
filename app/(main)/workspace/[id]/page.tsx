@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import type { Block } from "@blocknote/core";
-import type { TLEditorSnapshot } from "tldraw";
+import type { TLEditorSnapshot, TLStoreSnapshot } from "tldraw";
 import { prisma } from "@/lib/prisma";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { Button } from "@/components/ui/button";
@@ -15,11 +15,7 @@ import { ShareDialog } from "./_components/ShareDialog";
 import { getEntitlements, workspaceOwnerId, workspaceOwnerSelect } from "@/lib/billing";
 import { PlanButton } from "@/components/PlanButton";
 import { WorkspaceEditorsProvider } from "@/components/WorkspaceEditorsContext";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable";
+import { WorkspaceSurfaces } from "./_components/WorkspaceSurfaces";
 
 type ViewMode = "doc" | "canvas" | "both";
 
@@ -63,8 +59,6 @@ export default async function WorkspacePage({
   const entitlements = await getEntitlements(workspaceOwnerId(workspace));
 
   const initialPrompt = typeof prompt === "string" ? prompt : undefined;
-  const showDoc = view === "doc" || view === "both";
-  const showCanvas = view === "canvas" || view === "both";
 
   return (
     // Lets header UI (agent panel, Share dialog) reach the live doc and canvas editors.
@@ -120,30 +114,25 @@ export default async function WorkspacePage({
           </div>
         </header>
 
-        {/* key gives each view a fresh panel group, so an old layout isn't applied to new panels */}
-        <ResizablePanelGroup key={view} orientation="horizontal" className="flex-1">
-          {showDoc && (
-            <ResizablePanel defaultSize={35} minSize={20}>
-              <DocEditor
-                key={id}
-                workspaceId={id}
-                initialContent={workspace.doc?.content as Block[] | null}
-                initialState={
-                  workspace.doc?.yjsState ? Buffer.from(workspace.doc.yjsState).toString("base64") : null
-                }
-              />
-            </ResizablePanel>
-          )}
-          {showDoc && showCanvas && <ResizableHandle withHandle />}
-          {showCanvas && (
-            <ResizablePanel defaultSize={75} minSize={20}>
-              <CanvasEditor
-                workspaceId={id}
-                initialSnapshot={workspace.canvas?.content as TLEditorSnapshot | null}
-              />
-            </ResizablePanel>
-          )}
-        </ResizablePanelGroup>
+        <WorkspaceSurfaces
+          view={view}
+          documentPane={
+            <DocEditor
+              key={id}
+              workspaceId={id}
+              initialContent={workspace.doc?.content as Block[] | null}
+              initialState={
+                workspace.doc?.yjsState ? Buffer.from(workspace.doc.yjsState).toString("base64") : null
+              }
+            />
+          }
+          canvasPane={
+            <CanvasEditor
+              workspaceId={id}
+              initialSnapshot={workspace.canvas?.content as TLEditorSnapshot | TLStoreSnapshot | null}
+            />
+          }
+        />
       </div>
     </WorkspaceEditorsProvider>
   );
