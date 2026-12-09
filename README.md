@@ -261,6 +261,14 @@ Other scripts from `package.json`:
   ```
   Set `NEXT_PUBLIC_TLDRAW_SYNC_URL` in Vercel to the deployed `*.workers.dev` URL.
 
+### Deploying workspace reviews
+
+Apply the new Prisma migration before switching traffic to this version. From the checkout containing the migration, run `npx prisma migrate deploy` with the intended database's migration connection configured. For a preview, use the preview database. The migration adds review tables and a revision counter and leaves existing workspaces intact.
+
+A workspace member can select one canvas shape, open **Review**, and start or reply to its thread. **Request review** moves the workspace to **In review**. Resolve all open threads before moving to **Done**. If you need to reopen feedback on a completed workspace, move it out of **Done** first.
+
+The review panel streams updates on an authenticated connection. Its server checks for a changed revision every three seconds while the panel is open. The board refreshes periodically while visible. The public [storefront example](https://orbis-ruddy.vercel.app/example) uses synthetic content and needs no sign-in, database, or AI request.
+
 ### Deployment verification checklist
 
 1. Sign in via Clerk and confirm redirect to `/dashboard`.

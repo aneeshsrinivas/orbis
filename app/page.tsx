@@ -21,7 +21,7 @@ export default function Home() {
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <HeroCta />
             <Button asChild size="lg" variant="outline">
-              <Link href="#example">View example</Link>
+              <Link href="/example">View example</Link>
             </Button>
           </div>
         </div>

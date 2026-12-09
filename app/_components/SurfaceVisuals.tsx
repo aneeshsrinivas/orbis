@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowDown, FileText, KanbanSquare, Workflow } from "lucide-react";
 
 const checkoutStages = ["Browse catalog", "Review cart", "Enter shipping details"];
@@ -9,7 +10,7 @@ const boardCards = [
   { status: "Done", title: "Cart persistence", detail: "Restore the session cart", accent: "text-emerald-300" },
 ];
 
-export function StorefrontExample() {
+export function StorefrontExample({ reviewLink = false }: { reviewLink?: boolean }) {
   return (
     <div className="mt-8 overflow-hidden rounded-2xl border border-white/12 bg-card shadow-2xl shadow-black/30">
       <div className="border-b border-white/10 bg-white/4 px-5 py-4 sm:px-7">
@@ -32,7 +33,9 @@ export function StorefrontExample() {
             ))}
             <li>
               <p className="rounded-lg border border-primary/45 bg-primary/10 px-3 py-2 font-semibold">
-                Was payment approved?
+                {reviewLink ? (
+                  <Link href="#payment-review" className="underline underline-offset-4">Was payment approved?</Link>
+                ) : "Was payment approved?"}
               </p>
               <ul className="mt-2 grid grid-cols-2 gap-2">
                 <li className="rounded-lg border border-emerald-400/25 bg-emerald-400/8 px-2 py-3">

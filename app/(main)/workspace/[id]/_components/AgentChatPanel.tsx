@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
-import { Send, Square, Wand2 } from "lucide-react";
+import { Send, Square } from "lucide-react";
 import { isToolUIPart, isDynamicToolUIPart } from "ai";
 import type { WorkspaceAgentChat } from "@/hooks/use-workspace-agent-chat";
 import { Button } from "@/components/ui/button";
@@ -31,20 +31,50 @@ const TOOL_LABELS: Record<string, string> = {
   replaceDoc: "Rewriting document",
 };
 
-export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; isReady: boolean }) {
+export function AgentChatPanel({ chat, hasCanvas, hasDocument, pendingPrompt }: {
+  chat: WorkspaceAgentChat;
+  hasCanvas: boolean;
+  hasDocument: boolean;
+  pendingPrompt?: string;
+}) {
   const [input, setInput] = useState("");
   const { messages, sendMessage, stop, status, error } = chat;
   const openUpgrade = useUpgradeDialog();
 
   const isBusy = status === "submitted" || status === "streaming";
+  const isReady = hasCanvas || hasDocument;
+  const submitting = useRef(false);
+  const [notice, setNotice] = useState("");
+  const lastPrompt = messages.findLast((message) => message.role === "user")?.parts
+    .flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
+  const lastAssistant = messages.findLast((message) => message.role === "assistant");
+  const toolParts = lastAssistant?.parts.filter((part) => isToolUIPart(part) || isDynamicToolUIPart(part)) ?? [];
+  const hasToolFailure = toolParts.some((part) =>
+    part.state === "output-error" || ("output" in part && typeof part.output === "object" &&
+    part.output !== null && "ok" in part.output && part.output.ok === false)
+  );
 
   const handleSend = () => {
     const trimmed = input.trim();
     // Enter must not send mid-response either: a second request running alongside the first
     // makes the SDK re-add the in-progress assistant message, duplicating its id.
-    if (!trimmed || !isReady || isBusy) return;
-    sendMessage({ text: trimmed });
+    if (!trimmed || !isReady || isBusy || submitting.current || pendingPrompt) return;
+    if (!hasCanvas && /\b(?:on|in|to) (?:the )?canvas\b/i.test(trimmed)) {
+      setNotice("Open Canvas or Both before asking the agent to draw there.");
+      return;
+    }
+    if (!hasDocument && /\b(?:on|in|to) (?:the )?(?:doc|document)\b/i.test(trimmed)) {
+      setNotice("Open Document or Both before asking the agent to write there.");
+      return;
+    }
+
+    setNotice("");
     setInput("");
+    submitting.current = true;
+    void sendMessage({ text: trimmed }).catch(() => {
+      setInput((previous) => previous || trimmed);
+      setNotice("Could not send the prompt. Your draft is still available.");
+    }).finally(() => { submitting.current = false; });
   };
 
   return (
@@ -83,29 +113,6 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
                   }`}
                 >
                   {message.parts.map((part, i) => {
-                    if (part.type === "reasoning") {
-                      const isStreaming = part.state === "streaming";
-                      return (
-                        <div key={i}>
-                          <div className="mb-1 flex items-center gap-1.5">
-                            <Wand2
-                              className={`h-3 w-3 shrink-0 text-blue-400/60 ${isStreaming ? "animate-pulse" : ""}`}
-                            />
-                            <span className="text-[10px] font-medium uppercase tracking-wider text-blue-400/50">
-                              {part.text ? "Agent reasoning" : "Thinking..."}
-                            </span>
-                          </div>
-                          {part.text && (
-                            <p className="text-[12px] leading-relaxed text-white/35">
-                              {part.text}
-                              {isStreaming && (
-                                <span className="ml-0.5 inline-block h-3 w-0.5 animate-pulse align-middle bg-blue-400/60" />
-                              )}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    }
                     if (part.type === "text")
                       return <span key={i}>{part.text}</span>;
                     if (isToolUIPart(part) || isDynamicToolUIPart(part)) {
@@ -150,7 +157,7 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
                   <span className="size-1 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
                   <span className="size-1 animate-bounce rounded-full bg-muted-foreground" />
                 </span>
-                Thinking...
+                {toolParts.length ? "Applying changes…" : "Generating response…"}
               </p>
             )}
             {error && (
@@ -173,24 +180,35 @@ export function AgentChatPanel({ chat, isReady }: { chat: WorkspaceAgentChat; is
             )}
           </div>
 
+          <div className="border-t border-white/6 px-3 pt-2 text-xs text-muted-foreground" role="status">
+            {notice || (pendingPrompt
+              ? "Waiting for both editors before starting your workspace prompt."
+              : !isReady ? "Waiting for an editor to load." : "")}
+            {!isBusy && (error || hasToolFailure) && lastPrompt && (
+              <Button size="sm" variant="ghost" onClick={() => {
+                setInput(`Continue this task from the current workspace state. Keep changes that already applied and only complete missing work.\n\n${lastPrompt}`);
+                setNotice("Review the retry prompt and existing changes before sending.");
+              }}>Prepare retry</Button>
+            )}
+          </div>
           <div className="flex shrink-0 items-end gap-2 border-t border-white/6 p-3">
             <textarea
               aria-label="Prompt input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={submitOnEnter(handleSend)}
+              onKeyDown={(event) => submitOnEnter(handleSend)(event)}
               placeholder="Ask the agent..."
               rows={1}
-              disabled={!isReady}
+              disabled={!isReady || !!pendingPrompt}
               className="max-h-32 flex-1 resize-none rounded-md border border-white/10 bg-transparent px-3 py-2 text-sm outline-none focus:border-ring disabled:opacity-50"
             />
-            <MicButton value={input} onChange={setInput} disabled={!isReady} />
+            <MicButton value={input} onChange={setInput} disabled={!isReady || !!pendingPrompt} />
             {isBusy ? (
               <Button size="icon" variant="secondary" onClick={stop} aria-label="Stop generation">
                 <Square className="size-3.5" />
               </Button>
             ) : (
-              <Button size="icon" onClick={handleSend} disabled={!input.trim() || !isReady} aria-label="Send prompt">
+              <Button size="icon" onClick={handleSend} disabled={!input.trim() || !isReady || !!pendingPrompt} aria-label="Send prompt">
                 <Send className="size-4" />
               </Button>
             )}

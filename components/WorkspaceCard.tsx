@@ -21,12 +21,14 @@ export function WorkspaceCard({
   workspace,
   showStatus = false,
   fromBoard = false,
+  openReviewCount = 0,
   highlighted = false,
   actions,
 }: {
   workspace: WorkspaceCardData;
   showStatus?: boolean;
   fromBoard?: boolean;
+  openReviewCount?: number;
   highlighted?: boolean;
   actions?: React.ReactNode;
 }) {
@@ -47,6 +49,10 @@ export function WorkspaceCard({
       </Link>
       {workspace.description && (
         <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{workspace.description}</p>
+      )}
+
+      {openReviewCount > 0 && (
+        <p className="text-xs text-primary">{openReviewCount} open review {openReviewCount === 1 ? "thread" : "threads"}</p>
       )}
 
       <div className="mt-auto flex items-center justify-between gap-2 text-[11px] text-muted-foreground">

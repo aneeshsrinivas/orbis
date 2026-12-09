@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
 import { checkUser } from "@/actions/check-user";
 import { canAccessWorkspace } from "@/lib/workspace-access";
+import { lockReviewWorkspace } from "@/lib/workspace-review";
 import { scopeWhere } from "@/lib/workspace-scope";
 import { prisma } from "@/lib/prisma";
 import { WorkspaceStatus } from "@/lib/generated/prisma/enums";
@@ -110,10 +111,43 @@ export async function moveWorkspace(workspaceId: string, status: WorkspaceStatus
   }
   if (!(await canAccessWorkspace(workspaceId))) throw new Error("Workspace not found");
 
-  await prisma.workspace.update({
-    where: { id: workspaceId },
-    data: { status, position },
+  return changeWorkspaceStatus(workspaceId, status, position);
+}
+
+export async function requestWorkspaceReview(workspaceId: string) {
+  if (!(await canAccessWorkspace(workspaceId))) throw new Error("Workspace not found");
+  return changeWorkspaceStatus(workspaceId, WorkspaceStatus.IN_REVIEW);
+}
+
+async function changeWorkspaceStatus(workspaceId: string, status: WorkspaceStatus, position?: number) {
+  const user = await checkUser();
+  if (!user) throw new Error("Workspace not found");
+
+  const result = await prisma.$transaction(async (tx) => {
+    const previous = await lockReviewWorkspace(tx, workspaceId);
+    if (status === "DONE" && previous !== status) {
+      const openCount = await tx.reviewThread.count({ where: { workspaceId, resolvedAt: null } });
+      if (openCount > 0) {
+        return { error: "Resolve open review threads before marking this workspace Done." } as const;
+      }
+    }
+
+    if (previous === status && position === undefined) return { ok: true } as const;
+    await tx.workspace.update({ where: { id: workspaceId }, data: { status, position, ...(previous !== status && { reviewRevision: { increment: 1 } }) } });
+    if (previous !== status) {
+      await tx.workspaceEvent.create({
+        data: {
+          workspaceId,
+          actorId: user.id,
+          kind: status === "IN_REVIEW" ? "REVIEW_REQUESTED" : "STATUS_CHANGED",
+          status,
+        },
+      });
+    }
+    return { ok: true } as const;
   });
+
+  return result;
 }
 
 // Turning sharing on creates a fresh token, so re-enabling never revives an old link.

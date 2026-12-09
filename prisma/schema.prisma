@@ -30,32 +30,38 @@ model User {
   // not here, so this is just "who to blame/bill" rather than an access-control source of truth.
   createdWorkspaces Workspace[]
   agentPrompts      AgentPrompt[]
+  reviewComments    ReviewComment[]
+  resolvedThreads   ReviewThread[]
+  workspaceEvents   WorkspaceEvent[]
 }
 
 model Workspace {
-  id          String          @id @default(cuid())
-  name        String
-  description String?
-  creatorId   String
+  id             String          @id @default(cuid())
+  name           String
+  description    String?
+  creatorId      String
   // Clerk Organization id — the membership/role source of truth (org:admin, org:member,
   // org:viewer). One org can own many workspaces (not unique); nullable because a solo user's
   // personal workspace has no org behind it under Membership-optional mode.
-  clerkOrgId  String?
+  clerkOrgId     String?
   // Dashboard kanban column + order within it. position is a float so a dropped card can
   // take the midpoint between its neighbors — only the moved card ever gets written.
-  status      WorkspaceStatus @default(PLANNING)
-  position    Float           @default(0)
+  status         WorkspaceStatus @default(PLANNING)
+  position       Float           @default(0)
+  reviewRevision Int             @default(0)
   // Public read-only link token; null means sharing is off. Resetting it kills old links.
-  shareToken  String?         @unique
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  shareToken     String?         @unique
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
-  creator      User          @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  creator       User             @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   // Every workspace is always exactly one doc + one canvas, paired — not a generic list of
   // surfaces. Both are created alongside the workspace itself.
-  doc          Doc?
-  canvas       Canvas?
-  agentPrompts AgentPrompt[]
+  doc           Doc?
+  canvas        Canvas?
+  agentPrompts  AgentPrompt[]
+  reviewThreads ReviewThread[]
+  events        WorkspaceEvent[]
 
   @@index([creatorId])
   @@index([clerkOrgId])
@@ -100,4 +106,56 @@ model AgentPrompt {
   workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
 
   @@index([ownerId, createdAt])
+}
+
+model ReviewThread {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  shapeId      String
+  shapeLabel   String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  resolvedBy User?           @relation(fields: [resolvedById], references: [id], onDelete: SetNull)
+  comments   ReviewComment[]
+
+  @@unique([workspaceId, shapeId])
+  @@index([workspaceId, resolvedAt])
+}
+
+model ReviewComment {
+  id        String   @id @default(cuid())
+  threadId  String
+  authorId  String?
+  body      String
+  createdAt DateTime @default(now())
+
+  thread ReviewThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+}
+
+enum WorkspaceEventKind {
+  STATUS_CHANGED
+  REVIEW_REQUESTED
+  THREAD_RESOLVED
+  THREAD_REOPENED
+}
+
+model WorkspaceEvent {
+  id          String             @id @default(cuid())
+  workspaceId String
+  actorId     String?
+  kind        WorkspaceEventKind
+  status      WorkspaceStatus?
+  shapeLabel  String?
+  createdAt   DateTime           @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
 }

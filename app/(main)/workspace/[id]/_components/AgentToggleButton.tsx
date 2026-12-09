@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AgentChatPanel } from "./AgentChatPanel";
@@ -17,8 +16,6 @@ export function AgentToggleButton({ workspaceId, initialPrompt }: { workspaceId:
   const [isOpen, setIsOpen] = useState(!!initialPrompt);
   const { canvasEditor, docEditor } = useWorkspaceEditors();
   const chat = useWorkspaceAgentChat(workspaceId, { canvasEditor, docEditor });
-  const router = useRouter();
-  const pathname = usePathname();
   const promptSent = useRef(false);
 
   // A prompt from the dashboard is sent once both editors are ready, so the agent sees both
@@ -26,9 +23,11 @@ export function AgentToggleButton({ workspaceId, initialPrompt }: { workspaceId:
   useEffect(() => {
     if (!initialPrompt || promptSent.current || !canvasEditor || !docEditor) return;
     promptSent.current = true;
-    chat.sendMessage({ text: initialPrompt });
-    router.replace(pathname, { scroll: false });
-  }, [initialPrompt, canvasEditor, docEditor, chat, router, pathname]);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("prompt");
+    window.history.replaceState(null, "", url);
+    void chat.sendMessage({ text: initialPrompt });
+  }, [initialPrompt, canvasEditor, docEditor, chat]);
 
   return (
     <>
@@ -45,7 +44,8 @@ export function AgentToggleButton({ workspaceId, initialPrompt }: { workspaceId:
           </>
         )}
       </Button>
-      {isOpen && <AgentChatPanel chat={chat} isReady={!!canvasEditor || !!docEditor} />}
+      {isOpen && <AgentChatPanel chat={chat} hasCanvas={!!canvasEditor} hasDocument={!!docEditor}
+        pendingPrompt={initialPrompt && chat.messages.length === 0 && !chat.error ? initialPrompt : undefined} />}
     </>
   );
 }

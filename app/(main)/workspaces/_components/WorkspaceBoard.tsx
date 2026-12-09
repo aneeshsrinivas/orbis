@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
@@ -28,7 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type BoardWorkspace = WorkspaceCardData & { position: number };
+type BoardWorkspace = WorkspaceCardData & { position: number; creatorId: string; _count: { reviewThreads: number } };
 
 const emptyColumnMessages: Record<WorkspaceStatus, string> = {
   PLANNING: "New workspaces start here.",
@@ -49,7 +50,28 @@ function positionBetween(before?: BoardWorkspace, after?: BoardWorkspace) {
   return 0;
 }
 
-export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] }) {
+export function WorkspaceBoard({ workspaces, currentUserId }: { workspaces: BoardWorkspace[]; currentUserId: string }) {
+  const router = useRouter();
+  const changing = useRef(false);
+  const dragging = useRef(false);
+  const [query, setQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [mine, setMine] = useState(false);
+  const search = query.trim().toLowerCase();
+  const filtering = !!(search || filterStatus || mine);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && !changing.current && !dragging.current) router.refresh();
+    };
+    const interval = window.setInterval(refresh, 10_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [router]);
+
   const [items, setItems] = useState(workspaces);
 
   // Re-sync when the server sends a fresh list (e.g. after creating a workspace).
@@ -77,30 +99,75 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
     setOpenDialog(null);
   };
 
-  const handleDragEnd = async ({ draggableId, source, destination }: DropResult) => {
-    if (!destination) return;
-    if (destination.droppableId === source.droppableId && destination.index === source.index) return;
+  const visible = items.filter((item) =>
+    (!filterStatus || item.status === filterStatus) &&
+    (!mine || item.creatorId === currentUserId) &&
+    (!search || item.name.toLowerCase().includes(search) || item.description?.toLowerCase().includes(search))
+  );
 
-    const status = destination.droppableId as WorkspaceStatus;
-    const target = columnItems(items, status).filter((w) => w.id !== draggableId);
-    const position = positionBetween(target[destination.index - 1], target[destination.index]);
-
+  const moveCard = async (id: string, status: WorkspaceStatus, index: number) => {
+    if (changing.current) return;
+    changing.current = true;
+    const target = columnItems(items, status).filter((item) => item.id !== id);
+    const position = positionBetween(target[index - 1], target[index]);
     const previous = items;
-    setItems(items.map((w) => (w.id === draggableId ? { ...w, status, position } : w)));
+    setItems(items.map((item) => item.id === id ? { ...item, status, position } : item));
 
     try {
-      await moveWorkspace(draggableId, status, position);
+      const result = await moveWorkspace(id, status, position);
+      if ("error" in result) {
+        setItems(previous);
+        toast.error(result.error);
+      }
     } catch {
       setItems(previous);
       toast.error("Couldn't move workspace");
+    } finally {
+      changing.current = false;
+      router.refresh();
     }
   };
 
+  const handleDragEnd = ({ draggableId, source, destination }: DropResult) => {
+    dragging.current = false;
+    if (!destination || filtering) return;
+    if (destination.droppableId === source.droppableId && destination.index === source.index) return;
+    void moveCard(draggableId, destination.droppableId as WorkspaceStatus, destination.index);
+  };
+
+  const visibleStatuses = filterStatus
+    ? WORKSPACE_STATUSES.filter((column) => column.status === filterStatus)
+    : WORKSPACE_STATUSES;
+
   return (
-    <DragDropContext onDragEnd={handleDragEnd}>
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch">
-        {WORKSPACE_STATUSES.map((column) => {
-          const columnWorkspaces = columnItems(items, column.status);
+    <DragDropContext onDragStart={() => { dragging.current = true; }} onDragEnd={handleDragEnd}>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="grid min-w-44 gap-1 text-sm">
+          Search workspaces
+          <input className="rounded-md border border-input bg-background px-3 py-2" type="search"
+            value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or description" />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Status
+          <select className="rounded-md border border-input bg-background px-3 py-2" value={filterStatus}
+            onChange={(event) => setFilterStatus(event.target.value)}>
+            <option value="">All statuses</option>
+            {WORKSPACE_STATUSES.map((column) => <option key={column.status} value={column.status}>{column.title}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 py-2 text-sm">
+          <input type="checkbox" checked={mine} onChange={(event) => setMine(event.target.checked)} />
+          Created by me
+        </label>
+        {filtering && <Button size="sm" variant="ghost" onClick={() => { setQuery(""); setFilterStatus(""); setMine(false); }}>Clear filters</Button>}
+      </div>
+      {filtering && <p role="status" className="mb-4 text-sm text-muted-foreground">
+        {visible.length === 0 ? "No matching workspaces." : `${visible.length} matching · Use the card menu to move a workspace while filters are active.`}
+      </p>}
+      {(!filtering || visible.length > 0) && (
+      <div className={filterStatus ? "grid max-w-lg gap-4" : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch"}>
+        {visibleStatuses.map((column) => {
+          const columnWorkspaces = columnItems(visible, column.status);
           return (
             <div key={column.status} className="flex min-w-0 flex-col rounded-lg bg-white/3">
               <h2 className="flex items-center gap-2 px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -122,12 +189,13 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
                       </p>
                     )}
                     {columnWorkspaces.map((workspace, index) => (
-                      <Draggable key={workspace.id} draggableId={workspace.id} index={index}>
+                      <Draggable key={workspace.id} draggableId={workspace.id} index={index} isDragDisabled={filtering}>
                         {(provided, snapshot) => (
                           <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}>
                             <WorkspaceCard
                               workspace={workspace}
                               fromBoard
+                              openReviewCount={workspace._count.reviewThreads}
                               highlighted={snapshot.isDragging}
                               actions={
                                 <DropdownMenu>
@@ -149,17 +217,7 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
                                     {WORKSPACE_STATUSES.filter((col) => col.status !== workspace.status).map((col) => (
                                       <DropdownMenuItem
                                         key={col.status}
-                                        onSelect={() => {
-                                          void handleDragEnd({
-                                            draggableId: workspace.id,
-                                            type: "DEFAULT",
-                                            source: { droppableId: workspace.status, index },
-                                            destination: { droppableId: col.status, index: 0 },
-                                            reason: "DROP",
-                                            mode: "FLUID",
-                                            combine: null,
-                                          });
-                                        }}
+                                        onSelect={() => void moveCard(workspace.id, col.status, 0)}
                                       >
                                         Move to {col.title}
                                       </DropdownMenuItem>
@@ -184,6 +242,7 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
           );
         })}
       </div>
+      )}
 
       {selected && (
         <WorkspaceDialog

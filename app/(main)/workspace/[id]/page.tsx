@@ -10,6 +10,7 @@ import { EditableWorkspaceName } from "./_components/EditableWorkspaceName";
 import { DocEditor } from "@/components/DocEditorLoader";
 import { CanvasEditor } from "./_components/CanvasEditor";
 import { AgentToggleButton } from "./_components/AgentToggleButton";
+import { WorkspaceReview } from "./_components/WorkspaceReview";
 import { ShareDialog } from "./_components/ShareDialog";
 import { getEntitlements, workspaceOwnerId, workspaceOwnerSelect } from "@/lib/billing";
 import { PlanButton } from "@/components/PlanButton";
@@ -100,7 +101,7 @@ export default async function WorkspacePage({
           </div>
 
           <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 md:col-start-3 md:gap-2">
-            <div className="hidden lg:block"><PlanButton upgradeOnlyWhenOut /></div>
+            <div className="hidden xl:block"><PlanButton upgradeOnlyWhenOut /></div>
             <ShareDialog
               workspaceId={id}
               workspaceName={workspace.name}
@@ -108,6 +109,7 @@ export default async function WorkspacePage({
               canShare={entitlements.publicSharing}
               canExportPdf={entitlements.pdfExport}
             />
+            <WorkspaceReview key={id} workspaceId={id} />
             <AgentToggleButton workspaceId={id} initialPrompt={typeof prompt === "string" ? prompt : undefined} />
           </div>
         </header>

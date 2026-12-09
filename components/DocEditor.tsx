@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useUser } from "@clerk/nextjs";
 import * as Y from "yjs";
 import { useCreateBlockNote } from "@blocknote/react";
@@ -58,6 +59,8 @@ function CollaborativeEditor({
   user: { name: string; color: string };
 }) {
   const fragment = doc.getXmlFragment("document-store");
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const retrySave = useRef<(() => void) | null>(null);
   const editor = useCreateBlockNote({
     extensions: [CollaborationExtension({ fragment, user, provider })],
   });
@@ -80,31 +83,63 @@ function CollaborativeEditor({
   // the state, and also keeps a readable JSON copy for server-side features.
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout> | undefined;
-    const save = () => {
+    let revision = 0;
+    let active = true;
+    let queue = Promise.resolve();
+
+    const save = async () => {
+      clearTimeout(timeout);
       timeout = undefined;
-      const content = JSON.parse(JSON.stringify(editor.document)) as Prisma.InputJsonValue;
-      saveDocContent(workspaceId, toBase64(Y.encodeStateAsUpdate(doc)), content);
+      const savingRevision = revision;
+      if (active) setSaveStatus("saving");
+      try {
+        const content = JSON.parse(JSON.stringify(editor.document)) as Prisma.InputJsonValue;
+        const update = toBase64(Y.encodeStateAsUpdate(doc));
+        const pending = queue.then(() => saveDocContent(workspaceId, update, content));
+        queue = pending.catch(() => {});
+        await pending;
+        if (active && revision === savingRevision) setSaveStatus("saved");
+      } catch {
+        if (active && revision === savingRevision) setSaveStatus("failed");
+        if (!active && revision === savingRevision) toast.error("The last document changes could not be saved.");
+      }
     };
+    retrySave.current = () => void save();
     const handleUpdate = (_update: Uint8Array, origin: unknown) => {
       if (origin === provider) return;
+      revision += 1;
+      setSaveStatus("saving");
       clearTimeout(timeout);
-      timeout = setTimeout(save, SAVE_DEBOUNCE_MS);
+      timeout = setTimeout(() => void save(), SAVE_DEBOUNCE_MS);
     };
 
     doc.on("update", handleUpdate);
     return () => {
+      active = false;
+      retrySave.current = null;
       doc.off("update", handleUpdate);
-      // Flush a pending save rather than dropping the last edits when leaving the page.
-      if (timeout) {
-        clearTimeout(timeout);
-        save();
-      }
+      if (timeout !== undefined) void save();
     };
   }, [doc, editor, provider, workspaceId]);
 
   return (
-    <div className="h-full overflow-y-auto pt-6">
-      <BlockNoteView editor={editor} theme={outpostDarkTheme} />
+    <div className="relative h-full">
+      <div className="h-full overflow-y-auto pt-6 pb-12">
+        <BlockNoteView editor={editor} theme={outpostDarkTheme} />
+      </div>
+      {saveStatus !== "idle" && (
+        <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-md border border-white/10 bg-card px-3 py-2 text-xs">
+          <span role="status">
+            {saveStatus === "saving" && "Saving document…"}
+            {saveStatus === "saved" && "Document saved"}
+            {saveStatus === "failed" && "Document save failed"}
+          </span>
+          {saveStatus === "failed" && (
+            <button type="button" className="font-medium text-primary underline"
+              onClick={() => retrySave.current?.()}>Retry save</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

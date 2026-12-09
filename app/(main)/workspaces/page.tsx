@@ -15,7 +15,10 @@ export default async function WorkspacesPage() {
   const { orgName, where } = await getWorkspaceScope(user.id);
   const workspaces = await prisma.workspace.findMany({
     where,
-    select: { ...workspaceCardSelect, position: true },
+    select: {
+      ...workspaceCardSelect, position: true, creatorId: true,
+      _count: { select: { reviewThreads: { where: { resolvedAt: null } } } },
+    },
     orderBy: { position: "asc" },
   });
 
@@ -41,7 +44,7 @@ export default async function WorkspacesPage() {
           No workspaces yet. Start one from the dashboard or with New workspace.
         </p>
       ) : (
-        <WorkspaceBoard workspaces={workspaces.map(withLastActivity)} />
+        <WorkspaceBoard currentUserId={user.id} workspaces={workspaces.map(withLastActivity)} />
       )}
     </div>
   );
