@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/ui/themes";
 import { Toaster } from "@/components/ui/sonner";
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </UpgradeDialogProvider>
           </TooltipProvider>
           <Toaster richColors />
+          <Analytics />
         </body>
       </html>
     </ClerkProvider>
