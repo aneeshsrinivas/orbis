@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Send, Square } from "lucide-react";
 import { isToolUIPart, isDynamicToolUIPart } from "ai";
@@ -44,6 +44,12 @@ export function AgentChatPanel({ chat, hasCanvas, hasDocument, pendingPrompt }: 
   const isBusy = status === "submitted" || status === "streaming";
   const isReady = hasCanvas || hasDocument;
   const submitting = useRef(false);
+  const promptInput = useRef<HTMLTextAreaElement>(null);
+  const canCompose = isReady && !pendingPrompt;
+
+  useEffect(() => {
+    if (canCompose) promptInput.current?.focus();
+  }, [canCompose]);
   const [notice, setNotice] = useState("");
   const lastPrompt = messages.findLast((message) => message.role === "user")?.parts
     .flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
@@ -81,7 +87,7 @@ export function AgentChatPanel({ chat, hasCanvas, hasDocument, pendingPrompt }: 
     // A resizable group of its own, laid over the workspace below the header, so opening the chat
     // doesn't resize the doc and canvas. The empty left panel lets clicks through to the editors;
     // only the handle and the chat itself take them. Sizes are in px.
-    <div className="pointer-events-none fixed inset-x-0 top-24 bottom-0 z-30 md:top-14">
+    <div id="workspace-agent" className="pointer-events-none fixed inset-x-0 top-[var(--workspace-header-height)] bottom-0 z-30">
       <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel />
         <ResizableHandle className="pointer-events-auto" />
@@ -89,7 +95,7 @@ export function AgentChatPanel({ chat, hasCanvas, hasDocument, pendingPrompt }: 
           defaultSize={360}
           minSize={280}
           maxSize={640}
-          className="pointer-events-auto flex flex-col border-l border-white/10 bg-card shadow-2xl max-md:fixed max-md:inset-x-0 max-md:top-24 max-md:bottom-0 max-md:w-full!"
+          className="pointer-events-auto flex flex-col border-l border-white/10 bg-card shadow-2xl max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--workspace-header-height)] max-lg:bottom-0 max-lg:w-full!"
         >
           <div className="flex h-14 shrink-0 items-center gap-2 border-b border-white/6 px-4 text-sm font-medium">
             <Image src="/brand/orbis-mark.png" alt="" width={18} height={18} className="size-4.5" />
@@ -193,6 +199,7 @@ export function AgentChatPanel({ chat, hasCanvas, hasDocument, pendingPrompt }: 
           </div>
           <div className="flex shrink-0 items-end gap-2 border-t border-white/6 p-3">
             <textarea
+              ref={promptInput}
               aria-label="Prompt input"
               value={input}
               onChange={(e) => setInput(e.target.value)}

@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import type { Block } from "@blocknote/core";
 import type { TLEditorSnapshot } from "tldraw";
@@ -50,6 +50,9 @@ export default async function WorkspacePage({
     where: { id },
     select: {
       name: true,
+      status: true,
+      reviewRevision: true,
+      _count: { select: { reviewThreads: { where: { resolvedAt: null } } } },
       shareToken: true,
       ...workspaceOwnerSelect,
       doc: { select: { content: true, yjsState: true } },
@@ -59,32 +62,30 @@ export default async function WorkspacePage({
   if (!workspace) notFound();
   const entitlements = await getEntitlements(workspaceOwnerId(workspace));
 
+  const initialPrompt = typeof prompt === "string" ? prompt : undefined;
   const showDoc = view === "doc" || view === "both";
   const showCanvas = view === "canvas" || view === "both";
 
   return (
     // Lets header UI (agent panel, Share dialog) reach the live doc and canvas editors.
-    <WorkspaceEditorsProvider>
-      <div className="flex h-dvh flex-col overflow-hidden">
-        {/* Logo (back to dashboard) and name left, view switcher centered, actions right. */}
-        <header className="grid h-24 shrink-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 border-b border-white/6 bg-background px-3 md:h-14 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-1 md:px-4">
-          <div className="flex min-w-0 items-center gap-1.5 md:gap-3">
-            <Link
-              href={fromBoard ? "/workspaces" : "/dashboard"}
-              className="flex size-8 shrink-0 items-center justify-center rounded-md transition-opacity hover:opacity-80"
-            >
-              <Image
-                src="/brand/orbis-mark.png"
-                alt={fromBoard ? "Back to workspaces" : "Back to dashboard"}
-                width={24}
-                height={24}
-                className="size-6"
-              />
-            </Link>
+    <WorkspaceEditorsProvider key={id} initiallyOpenAgent={!!initialPrompt}>
+      <div className="flex h-dvh flex-col overflow-hidden [--workspace-header-height:9rem] lg:[--workspace-header-height:3.5rem]">
+        <header className="grid h-[var(--workspace-header-height)] shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-3 items-center gap-x-3 border-b border-white/6 bg-background px-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:grid-rows-1 lg:px-4">
+          <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
+            <Button asChild size="sm" variant="ghost" className="text-muted-foreground hover:text-foreground">
+              <Link
+                href={fromBoard ? "/workspaces" : "/dashboard"}
+                aria-label={fromBoard ? "Back to workspaces" : "Back to dashboard"}
+              >
+                <ArrowLeft aria-hidden="true" />
+                {fromBoard ? "Workspaces" : "Dashboard"}
+              </Link>
+            </Button>
+            <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
             <EditableWorkspaceName workspaceId={id} initialName={workspace.name} />
           </div>
 
-          <div role="group" aria-label="Workspace view" className="col-span-2 row-start-2 flex justify-self-center items-center gap-1 rounded-lg border border-white/10 bg-white/3 p-1 md:col-span-1 md:row-start-1">
+          <div role="group" aria-label="Workspace view" className="col-start-1 row-start-2 flex items-center gap-1 justify-self-center rounded-lg border border-white/10 bg-white/3 p-1 lg:col-start-2 lg:row-start-1">
             {(["doc", "both", "canvas"] as const).map((mode) => (
               <Button
                 key={mode}
@@ -100,8 +101,8 @@ export default async function WorkspacePage({
             ))}
           </div>
 
-          <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 md:col-start-3 md:gap-2">
-            <div className="hidden xl:block"><PlanButton upgradeOnlyWhenOut /></div>
+          <div className="col-start-1 row-start-3 flex items-center justify-center gap-1.5 lg:col-start-3 lg:row-start-1 lg:justify-end lg:gap-2">
+            <div className="hidden 2xl:block"><PlanButton upgradeOnlyWhenOut /></div>
             <ShareDialog
               workspaceId={id}
               workspaceName={workspace.name}
@@ -109,8 +110,13 @@ export default async function WorkspacePage({
               canShare={entitlements.publicSharing}
               canExportPdf={entitlements.pdfExport}
             />
-            <WorkspaceReview key={id} workspaceId={id} />
-            <AgentToggleButton workspaceId={id} initialPrompt={typeof prompt === "string" ? prompt : undefined} />
+            <WorkspaceReview
+              workspaceId={id}
+              initialStatus={workspace.status}
+              initialRevision={workspace.reviewRevision}
+              initialOpenCount={workspace._count.reviewThreads}
+            />
+            <AgentToggleButton workspaceId={id} initialPrompt={initialPrompt} />
           </div>
         </header>
 

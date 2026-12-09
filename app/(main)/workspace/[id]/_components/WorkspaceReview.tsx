@@ -25,10 +25,16 @@ function ReviewTime({ value }: { value: string }) {
   return <time dateTime={value} suppressHydrationWarning>{new Date(value).toLocaleString()}</time>;
 }
 
-export function WorkspaceReview({ workspaceId }: { workspaceId: string }) {
+export function WorkspaceReview({ workspaceId, initialStatus, initialOpenCount, initialRevision }: {
+  workspaceId: string;
+  initialStatus: WorkspaceReviewSnapshot["status"];
+  initialOpenCount: number;
+  initialRevision: number;
+}) {
   const [open, setOpen] = useState(false);
-  const [snapshot, setSnapshot] = useState<WorkspaceReviewSnapshot>();
+  const [lastSnapshot, setSnapshot] = useState<WorkspaceReviewSnapshot>();
   const [connected, setConnected] = useState(false);
+  const [connectionFailed, setConnectionFailed] = useState(false);
   const [activeId, setActiveId] = useState<string>();
   const [body, setBody] = useState("");
   const [notice, setNotice] = useState("");
@@ -43,6 +49,10 @@ export function WorkspaceReview({ workspaceId }: { workspaceId: string }) {
     const shapes = canvasEditor?.getSelectedShapes();
     return shapes?.length === 1 ? shapes[0] : undefined;
   }, [canvasEditor]);
+  const snapshot = lastSnapshot && lastSnapshot.revision >= initialRevision ? lastSnapshot : undefined;
+  const status = snapshot?.status ?? initialStatus;
+  const openCount = snapshot?.openCount ?? initialOpenCount;
+
   const activeThread = snapshot?.threads.find((thread) => thread.id === activeId);
   const selectedThread = snapshot?.threads.find((thread) => thread.shapeId === selectedShape?.id);
   const thread = activeThread ?? selectedThread;
@@ -55,10 +65,14 @@ export function WorkspaceReview({ workspaceId }: { workspaceId: string }) {
     const source = new EventSource(`/api/workspace-review/${encodeURIComponent(workspaceId)}`);
     source.onmessage = (message) => {
       setConnected(true);
+      setConnectionFailed(false);
       const next = JSON.parse(message.data) as WorkspaceReviewSnapshot;
       setSnapshot((previous) => !previous || next.revision >= previous.revision ? next : previous);
     };
-    source.onerror = () => setConnected(false);
+    source.onerror = () => {
+      setConnected(false);
+      setConnectionFailed(true);
+    };
     closeButton.current?.focus();
     return () => source.close();
   }, [open, workspaceId]);
@@ -66,6 +80,7 @@ export function WorkspaceReview({ workspaceId }: { workspaceId: string }) {
   function close() {
     setOpen(false);
     setConnected(false);
+    setConnectionFailed(false);
     trigger.current?.focus();
   }
 
@@ -118,17 +133,20 @@ export function WorkspaceReview({ workspaceId }: { workspaceId: string }) {
         onClick={() => open ? close() : setOpen(true)}>
         <MessageSquare className="size-4" aria-hidden="true" />
         Review
+        {openCount > 0 && <span className="rounded bg-primary/15 px-1.5 text-xs text-primary">
+          <span className="sr-only">Open threads </span>{openCount}
+        </span>}
       </Button>
 
       {open && (
         <aside id="workspace-review" aria-labelledby="workspace-review-heading"
-          className="fixed inset-x-0 top-24 bottom-0 z-40 flex flex-col overflow-y-auto border-l border-white/10 bg-card shadow-xl md:inset-x-auto md:top-14 md:right-0 md:w-96"
+          className="fixed inset-x-0 top-[var(--workspace-header-height)] bottom-0 z-40 flex flex-col overflow-y-auto border-l border-white/10 bg-card shadow-xl lg:inset-x-auto lg:right-0 lg:w-96"
           onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
           <header className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <div>
               <h2 id="workspace-review-heading" className="font-semibold">Workspace review</h2>
               <p className="text-xs text-muted-foreground" role="status">
-                {snapshot ? `${snapshot.openCount} open · ${connected ? "Live updates" : "Reconnecting"}` : "Connecting to review…"}
+                {statusTitle(status)} · {openCount} open · {connected ? "Live updates" : connectionFailed ? "Reconnecting…" : "Connecting…"}
               </p>
             </div>
             <Button ref={closeButton} variant="ghost" size="icon" aria-label="Close review" onClick={close}>
@@ -138,10 +156,10 @@ export function WorkspaceReview({ workspaceId }: { workspaceId: string }) {
 
           <div className="grid gap-5 p-4 text-sm">
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void mutate(
+              <Button size="sm" variant="outline" disabled={busy || status === "IN_REVIEW"} onClick={() => void mutate(
                 () => requestWorkspaceReview(workspaceId),
                 () => { setNotice("Workspace is in review."); router.refresh(); },
-              )}>Request review</Button>
+              )}>{status === "IN_REVIEW" ? "Review requested" : "Request review"}</Button>
               {activeId && <Button size="sm" variant="ghost" onClick={() => { setActiveId(undefined); setBody(""); }}>
                 Use selected shape
               </Button>}
@@ -196,7 +214,9 @@ export function WorkspaceReview({ workspaceId }: { workspaceId: string }) {
                 </>
               )}
 
-              {!thread && !selectedShape && <p className="mt-2 text-muted-foreground">Select one shape on the canvas, then open Review.</p>}
+              {!thread && !selectedShape && <p className="mt-2 text-muted-foreground">
+                {canvasEditor ? "Select one shape on the canvas to leave feedback." : "Open Canvas or Both to add feedback to a shape."}
+              </p>}
               {(thread ? !thread.resolvedAt : selectedShape) && (
                 <form className="mt-3 space-y-2" onSubmit={(event) => { event.preventDefault(); submitComment(); }}>
                   <label htmlFor="review-comment" className="block text-xs font-medium">{thread ? "Reply" : "Comment"}</label>

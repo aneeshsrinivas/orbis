@@ -16,6 +16,7 @@ import { useWorkspaceEditors } from "@/components/WorkspaceEditorsContext";
 import type { SupabaseYjsProvider } from "@/lib/supabase-yjs-provider";
 import { toBase64 } from "@/lib/base64";
 import { colorForUser } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { outpostDarkTheme } from "@/lib/blocknote-theme";
 
 const SAVE_DEBOUNCE_MS = 1000;
@@ -26,12 +27,40 @@ type DocEditorProps = {
   initialState: string | null;
 };
 
-export function DocEditor({ workspaceId, initialContent, initialState }: DocEditorProps) {
-  const { user } = useUser();
+export function DocEditor(props: DocEditorProps) {
+  const [attempt, setAttempt] = useState(0);
+  return <DocumentConnection key={attempt} {...props} onRetry={() => setAttempt((value) => value + 1)} />;
+}
+
+function DocumentConnection({ workspaceId, initialContent, initialState, onRetry }: DocEditorProps & {
+  onRetry: () => void;
+}) {
+  const { isLoaded, user } = useUser();
   const collab = useCollaborativeDoc(workspaceId, initialState);
+  const [slow, setSlow] = useState(false);
+  const ready = !!collab && !!user;
+
+  useEffect(() => {
+    if (ready) return;
+    const timeout = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(timeout);
+  }, [ready]);
 
   if (!collab || !user) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading document...</div>;
+    const signedOut = isLoaded && !user;
+    return (
+      <div className="space-y-3 p-4 text-sm sm:p-6">
+        <p role="status" className="text-muted-foreground">
+          {signedOut ? "Your session ended. Reload to sign in again."
+            : slow ? "The document is taking longer than expected to open." : "Loading document…"}
+        </p>
+        {signedOut ? (
+          <Button size="sm" variant="outline" onClick={() => window.location.reload()}>Reload workspace</Button>
+        ) : slow ? (
+          <Button size="sm" variant="outline" onClick={onRetry}>Retry document</Button>
+        ) : null}
+      </div>
+    );
   }
 
   return (

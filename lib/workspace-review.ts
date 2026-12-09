@@ -19,7 +19,7 @@ export async function readReviewRevision(workspaceId: string) {
 
 export async function readWorkspaceReview(workspaceId: string) {
   const [workspace, threads, events, openCount] = await prisma.$transaction([
-    prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { reviewRevision: true } }),
+    prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { reviewRevision: true, status: true } }),
     prisma.reviewThread.findMany({
       where: { workspaceId },
       orderBy: [{ resolvedAt: { sort: "asc", nulls: "first" } }, { createdAt: "desc" }, { id: "desc" }],
@@ -43,6 +43,7 @@ export async function readWorkspaceReview(workspaceId: string) {
 
   return {
     revision: workspace.reviewRevision,
+    status: workspace.status,
     openCount,
     threads: threads.map((thread) => ({
       ...thread,

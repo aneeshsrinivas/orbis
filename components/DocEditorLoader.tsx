@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 // server components (the workspace and shared pages) import from here instead.
 export const DocEditor = dynamic(() => import("@/components/DocEditor").then((m) => m.DocEditor), {
   ssr: false,
+  loading: () => <p role="status" className="p-4 text-sm text-muted-foreground sm:p-6">Loading document editor…</p>,
 });
 
 export const DocViewer = dynamic(() => import("@/components/DocViewer").then((m) => m.DocViewer), {

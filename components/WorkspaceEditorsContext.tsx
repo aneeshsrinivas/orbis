@@ -8,6 +8,8 @@ import type { BlockNoteEditor } from "@blocknote/core";
 // their panels — the agent chat panel drives the canvas, and the Share dialog exports both.
 // Each editor is null while its panel isn't mounted (e.g. the Document-only view has no canvas).
 const WorkspaceEditorsContext = createContext<{
+  isAgentOpen: boolean;
+  setAgentOpen: (open: boolean) => void;
   queueCanvasSave: (save: () => Promise<void>) => Promise<void>;
   canvasEditor: Editor | null;
   setCanvasEditor: (editor: Editor | null) => void;
@@ -15,7 +17,11 @@ const WorkspaceEditorsContext = createContext<{
   setDocEditor: (editor: BlockNoteEditor | null) => void;
 } | null>(null);
 
-export function WorkspaceEditorsProvider({ children }: { children: ReactNode }) {
+export function WorkspaceEditorsProvider({ children, initiallyOpenAgent }: {
+  children: ReactNode;
+  initiallyOpenAgent: boolean;
+}) {
+  const [isAgentOpen, setAgentOpen] = useState(initiallyOpenAgent);
   const [canvasEditor, setCanvasEditor] = useState<Editor | null>(null);
   const [docEditor, setDocEditor] = useState<BlockNoteEditor | null>(null);
   const canvasSaveQueue = useRef(Promise.resolve());
@@ -27,7 +33,7 @@ export function WorkspaceEditorsProvider({ children }: { children: ReactNode }) 
     return pending;
   }, []);
   return (
-    <WorkspaceEditorsContext.Provider value={{ canvasEditor, setCanvasEditor, docEditor, setDocEditor, queueCanvasSave }}>
+    <WorkspaceEditorsContext.Provider value={{ canvasEditor, setCanvasEditor, docEditor, setDocEditor, queueCanvasSave, isAgentOpen, setAgentOpen }}>
       {children}
     </WorkspaceEditorsContext.Provider>
   );

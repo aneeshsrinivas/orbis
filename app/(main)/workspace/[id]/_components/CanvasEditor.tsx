@@ -6,6 +6,7 @@ import { useUser } from "@clerk/nextjs";
 import {
   Tldraw,
   atom,
+  useValue,
   computed,
   createTLCurrentUser,
   createUserId,
@@ -28,6 +29,7 @@ import { EntityTableShapeUtil } from "@/components/EntityTable/EntityTableShapeU
 import { AddEntityTableButton } from "@/components/EntityTable/AddEntityTableButton";
 import { snapArrowBindingToRow } from "@/components/EntityTable/snapArrowToRow";
 import { useWorkspaceEditors } from "@/components/WorkspaceEditorsContext";
+import { Button } from "@/components/ui/button";
 import { colorForUser } from "@/lib/utils";
 
 const SAVE_DEBOUNCE_MS = 1000;
@@ -79,8 +81,10 @@ export function CanvasEditor({
 }) {
   const retrySave = useRef<(() => void) | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
-  const [isEmpty, setIsEmpty] = useState(!initialSnapshot);
-  const { setCanvasEditor, canvasEditor, queueCanvasSave } = useWorkspaceEditors();
+  const { setCanvasEditor, canvasEditor, queueCanvasSave, isAgentOpen, setAgentOpen } = useWorkspaceEditors();
+  const showCanvasStart = useValue("show canvas start actions", () => (
+    !!canvasEditor && canvasEditor.getCurrentPageShapeIds().size === 0 && canvasEditor.isIn("select.idle")
+  ), [canvasEditor]);
   const { user } = useUser();
 
   // Gives other collaborators this user's real name/avatar on their cursor instead of "New User".
@@ -127,7 +131,6 @@ export function CanvasEditor({
     if (initialSnapshot && editor.getCurrentPageShapeIds().size === 0) {
       editor.loadSnapshot(initialSnapshot);
     }
-    setIsEmpty(editor.getCurrentPageShapeIds().size === 0);
 
     let saveTimeout: ReturnType<typeof setTimeout> | undefined;
     let revision = 0;
@@ -158,7 +161,6 @@ export function CanvasEditor({
 
     const stopSaving = editor.store.listen(
       () => {
-        setIsEmpty(editor.getCurrentPageShapeIds().size === 0);
         revision += 1;
         setSaveStatus("saving");
         clearTimeout(saveTimeout);
@@ -221,33 +223,37 @@ export function CanvasEditor({
           )}
         </div>
       )}
-      {isEmpty && canvasEditor && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-card/90 px-4 py-3 text-xs shadow-lg backdrop-blur-md">
-            <span className="text-muted-foreground mr-1">Empty canvas:</span>
-            <button
-              type="button"
-              onClick={() => canvasEditor.setCurrentTool("geo")}
-              className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-medium text-foreground hover:bg-white/10"
-            >
-              Draw a shape
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const center = canvasEditor.getViewportScreenCenter();
-                const pagePoint = canvasEditor.screenToPage(center);
-                canvasEditor.createShape({
-                  type: "entity-table",
-                  x: pagePoint.x - 110,
-                  y: pagePoint.y - 60,
-                });
-              }}
-              className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-medium text-foreground hover:bg-white/10"
-            >
-              Add an ERD table
-            </button>
-          </div>
+      {showCanvasStart && canvasEditor && !isAgentOpen && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center py-4 pr-3 pl-14">
+          <section aria-labelledby="canvas-start-heading"
+            className="w-full max-w-sm rounded-xl border border-white/10 bg-card/95 p-3 shadow-lg sm:p-5">
+            <h2 id="canvas-start-heading" className="text-sm font-semibold">Start your diagram</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ask the agent for a draft or add the first shape yourself.
+            </p>
+            <div className="pointer-events-auto mt-4 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => setAgentOpen(true)}>Draft with agent</Button>
+              <Button size="sm" variant="outline" onClick={() => { canvasEditor.setCurrentTool("geo"); canvasEditor.focus(); }}>
+                Draw a shape
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const center = canvasEditor.getViewportScreenCenter();
+                  const pagePoint = canvasEditor.screenToPage(center);
+                  canvasEditor.createShape({
+                    type: "entity-table",
+                    x: pagePoint.x - 110,
+                    y: pagePoint.y - 60,
+                  });
+                  canvasEditor.focus();
+                }}
+              >
+                Add an ERD table
+              </Button>
+            </div>
+          </section>
         </div>
       )}
     </div>
