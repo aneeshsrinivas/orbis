@@ -16,8 +16,9 @@ export function SiteHeader() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-20 flex h-18 items-center justify-between border-b border-white/6 bg-background/70 px-6 backdrop-blur-md md:px-10">
-      <Link href={isSignedIn && !isLandingPage ? "/dashboard" : "/"} className="flex items-center">
-        <Image src="/brand/logo-navbar-dark.png" alt="Outpost" width={314} height={160} className="h-9 w-auto" priority />
+      <Link href={isSignedIn && !isLandingPage ? "/dashboard" : "/"} className="flex items-center gap-2">
+        <Image src="/brand/orbis-mark.png" alt="" width={32} height={32} priority />
+        <span className="text-xl font-semibold tracking-tight">Orbis</span>
       </Link>
       {isLandingPage && (
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">

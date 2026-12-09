@@ -2,22 +2,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MapAnnotations } from "./_components/MapAnnotations";
 import { PricingPlans } from "@/components/PricingPlans";
 import { AUDIENCES, STEPS, SURFACES } from "./_data/landing";
 
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
-      {/* Hero, over the topographic contours that give Outpost its look */}
-      <section className="topo-bg px-6 pt-10 pb-24 md:px-10 md:pt-16">
-        <MapAnnotations />
+      <section className="bg-gradient-to-b from-primary/10 to-background px-6 py-20 md:px-10 md:py-28">
         <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
           <SectionLabel>Early access</SectionLabel>
 
           <h1 className="mt-2 max-w-3xl text-4xl font-semibold tracking-tight md:text-6xl">
-            An <span className="text-primary">outpost</span> for whatever
-            you&apos;re building
+            Turn your next idea into a
+            <span className="text-primary"> diagram and a spec</span>
           </h1>
 
           <p className="mt-6 max-w-xl text-lg text-muted-foreground">
@@ -34,26 +31,6 @@ export default function Home() {
             <Button asChild size="lg" variant="outline" className="text-base">
               <Link href="#how-it-works">See how it works</Link>
             </Button>
-          </div>
-        </div>
-
-        {/* Product walkthrough. Muted + playsInline are required for autoplay on mobile; WebM is
-            smaller, with MP4 as the fallback for browsers without VP9. */}
-        <div className="survey-frame scroll-tilt mx-auto mt-16 max-w-5xl">
-          {/* A slightly narrower frame than the 16:9 video, so object-cover trims the sides. */}
-          <div className="aspect-16/9.25 overflow-hidden rounded-2xl border border-white/10 bg-card shadow-2xl shadow-black/40">
-            <video
-              autoPlay
-              muted
-              loop
-              playsInline
-              poster="/videos/hero-poster.jpg"
-              aria-label="Outpost walkthrough: the agent draws an architecture diagram and writes the spec"
-              className="size-full object-cover"
-            >
-              <source src="/videos/hero.webm" type="video/webm" />
-              <source src="/videos/hero.mp4" type="video/mp4" />
-            </video>
           </div>
         </div>
       </section>
@@ -85,10 +62,9 @@ export default function Home() {
               One agent, one workspace, your whole team
             </h2>
             <p className="mt-4 text-muted-foreground">
-              Outpost isn&apos;t another AI diagram generator. The same agent
-              reasons across your canvas and your docs, turning a rough sketch
-              into a written spec without you copying anything by hand. And your
-              team is right there with you.
+              Use Orbis to sketch systems on a shared canvas and turn them into
+              specs your team can edit together. The agent can work across both
+              the diagram and the document.
             </p>
           </div>
 
@@ -147,19 +123,17 @@ export default function Home() {
         <PricingPlans />
       </section>
 
-      {/* Closing CTA, back over the map so the page opens and closes on it */}
-      <section className="topo-bg border-t border-white/10 px-6 py-28 md:px-10">
-        <MapAnnotations />
+      <section className="border-t border-white/10 bg-gradient-to-t from-primary/10 to-background px-6 py-20 md:px-10">
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
           <Image
-            src="/brand/mascot-dark.png"
+            src="/brand/orbis-mark.png"
             alt=""
             width={40}
             height={40}
             className="opacity-80"
           />
           <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            Give your workspace a collaborator
+            Start a workspace
           </h2>
           <Button asChild size="lg" className="gap-2 text-base">
             <Link href="/sign-up">
@@ -170,7 +144,7 @@ export default function Home() {
       </section>
 
       <footer className="border-t border-white/10 px-6 py-8 text-center text-sm text-muted-foreground md:px-10">
-        Made with ❤️ by RoadsideCoder
+        Orbis
       </footer>
     </div>
   );

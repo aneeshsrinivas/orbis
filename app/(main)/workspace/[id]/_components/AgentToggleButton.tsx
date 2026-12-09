@@ -40,7 +40,7 @@ export function AgentToggleButton({ workspaceId, initialPrompt }: { workspaceId:
           </>
         ) : (
           <>
-            <Image src="/brand/mascot.png" alt="" width={16} height={16} className="size-4" />
+            <Image src="/brand/orbis-mark.png" alt="" width={16} height={16} className="size-4" />
             Ask Agent
           </>
         )}

@@ -179,6 +179,12 @@ Orbis runs on free tiers out of the box. As you grow, here's how to scale each p
 
 After changing `prisma/schema.prisma`, create and apply a migration, run `npx prisma generate`, and restart the dev server.
 
+## Upstream and changes
+
+Orbis is adapted from [Outpost](https://github.com/piyush-eon/agentic-workspace-saas), the workspace project from RoadsideCoder's [tutorial](https://youtu.be/vNXrFMSAsOA).
+
+On 2026-12-09, Orbis replaced the original branding and walkthrough with its own identity, landing copy, app icons, social preview, and agent name.
+
 ## License
 
 [GPL-3.0](LICENSE). The PDF export uses BlockNote's [`@blocknote/xl-pdf-exporter`](https://www.blocknotejs.org/docs/features/export/pdf), which is GPL-3.0 licensed, so the whole project is too. You can use, change and share this code, including commercially, as long as your version stays open source under GPL-3.0. To use it in a closed-source product, remove the PDF exporter or get a [BlockNote commercial license](https://www.blocknotejs.org/pricing).

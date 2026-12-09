@@ -26,30 +26,32 @@ const bricolage = Bricolage_Grotesque({
 });
 
 export const metadata: Metadata = {
-  title: "Outpost: Agentic Workspace",
+  title: "Orbis — Collaborative Canvas and Docs",
   description:
-    "An AI agent that draws and writes alongside you and your team, live.",
+    "Sketch diagrams and draft specs with your team in one workspace.",
   icons: {
-    icon: "/icon.png",
-    apple: "/apple-icon.png",
+    icon: "/orbis-icon.png",
+    apple: "/orbis-apple-icon.png",
   },
   manifest: "/manifest.json",
   // Link previews (Slack, X, iMessage...). On Vercel, Next fills in the site URL for these paths.
   openGraph: {
-    title: "Outpost: Agentic Workspace",
+    title: "Orbis — Collaborative Canvas and Docs",
     description:
-      "An AI agent that draws and writes alongside you and your team, live.",
+      "Sketch diagrams and draft specs with your team in one workspace.",
     images: [
-      { url: "/social/og-image.png", width: 1200, height: 630, alt: "Outpost" },
+      { url: "/social/orbis-og.png", width: 1200, height: 630, alt: "Orbis — Collaborative Canvas and Docs" },
     ],
   },
-  twitter: { card: "summary_large_image", images: ["/social/og-image.png"] },
+  twitter: { card: "summary_large_image", images: ["/social/orbis-og.png"] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // Outpost is dark-only, so Clerk's baseTheme is hardcoded to dark rather than synced to a toggle.
     <ClerkProvider
+      localization={{
+        signIn: { start: { title: "Sign in to Orbis", titleCombined: "Continue to Orbis" } },
+      }}
       appearance={{
         theme: dark,
         variables: { colorPrimary: "oklch(0.74 0.16 55)" },

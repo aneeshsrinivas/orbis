@@ -65,7 +65,7 @@ export default async function WorkspacePage({
               className="flex size-8 items-center justify-center rounded-md transition-opacity hover:opacity-80"
             >
               <Image
-                src="/brand/mascot-dark.png"
+                src="/brand/orbis-mark.png"
                 alt="Back to dashboard"
                 width={24}
                 height={24}
